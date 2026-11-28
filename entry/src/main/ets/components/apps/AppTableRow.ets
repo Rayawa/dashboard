@@ -1,3 +1,4 @@
+import { appEntry, showAppEntryActions } from '../../ui/interaction/AppEntryActions';
 import { AppTableItem } from '../../models/AppDataSource';
 import { formatBytes, formatDateTime, formatDownloadCount } from '../../utils/format/format';
 import type { MarketApp } from '../../models/types';
@@ -72,6 +73,9 @@ export struct AppTableRow {
                 this.pressed = false;
             }
         })
+        .gesture(LongPressGesture().onAction((): void => {
+            showAppEntryActions(this.getUIContext(), appEntry(this.item.app));
+        }))
         .onClick(() => {
             if (this.vibrationLevel > 0) vibration.dotVibration();
             this.onOpen(this.item.app);

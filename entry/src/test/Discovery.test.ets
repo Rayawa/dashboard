@@ -1,5 +1,5 @@
 import { appIconPath } from '../main/ets/domain/apps/AppIconQuery';
-import { appCollectionSubtitle } from '../main/ets/domain/apps/AppListPresentation';
+import { appCollectionSubtitle, appCollectionValue } from '../main/ets/domain/apps/AppListPresentation';
 import { parseLocalCollection } from '../main/ets/domain/collection/LocalCollection';
 import { describe, it, expect } from '@ohos/hypium';
 import { collectionExpression, collectionSort, versionChanges } from '../main/ets/domain/discovery/DiscoveryQuery';
@@ -110,7 +110,7 @@ export default function discoveryTests() {
                 .assertContain('level=segment&min_downloads=1000&max_downloads=100000');
             expect(buildTopicsPath(0, 20)).assertEqual('substance/list/1?page_size=20&sort=created_at&desc=true');
         });
-        it('dailyRecordsKeepLatestUniqueAppBeforePagination', 0, () => {
+        it('dailyRecordsKeepLatestUniqueApp', 0, () => {
             const records: DailyMaxDownloadApp[] = [
                 { app_id: 'a', app_name: 'A', pkg_name: 'a', download_count: 100, report_date: '2026-10-01' },
                 { app_id: 'a', app_name: 'A', pkg_name: 'a', download_count: 200, report_date: '2026-10-03' },
@@ -135,14 +135,26 @@ export default function discoveryTests() {
             expect(appCollectionSubtitle(app, { title: '开发者甲', developerId: 'd' })).assertEqual('工具 · 版本 2.0');
             expect(appCollectionSubtitle(app, { title: '工具', category: '工具' })).assertEqual('开发者甲 · 版本 2.0');
         });
-        it('discoverySubtitlesShowRelevantDatesAndRatingCounts', 0, () => {
+        it('discoveryCardsHighlightThePresetMetric', 0, () => {
             const app = listApp();
-            expect(appCollectionSubtitle(app, { title: '', preset: 'listed' })).assertContain('收录于 2026-10-15');
-            expect(appCollectionSubtitle(app, { title: '', preset: 'release' })).assertContain('版本 2.0 · 发布于');
-            expect(appCollectionSubtitle(app, { title: '', preset: 'rated' })).assertEqual('评分 4.8 · 123 条评分');
+            expect(appCollectionValue(app, { title: '', preset: 'listed' })).assertEqual('2026-10-15');
+            expect(appCollectionValue(app, { title: '', preset: 'release' })).assertEqual('版本 2.0');
+            expect(appCollectionValue(app, { title: '', preset: 'rated' })).assertEqual('4.8 分');
+            expect(appCollectionSubtitle(app, { title: '', preset: 'rated' })).assertEqual('123 条评分');
             const seconds = appCollectionSubtitle(app, { title: '', preset: 'release' });
+            expect(seconds).assertContain('发布于');
             app.release_date *= 1000;
             expect(appCollectionSubtitle(app, { title: '', preset: 'release' })).assertEqual(seconds);
+        });
+        it('developerSearchIntersectsIdentityWithNameAndPackage', 0, () => {
+            const scoped = collectionExpression({ title: '开发者', developerId: 'stable' }, ' note_ ');
+            const query = JSON.stringify(scoped);
+            expect(query).assertContain('"key":"dev_id","op":"eq","value":"stable"');
+            expect(query).assertContain('"or":[{"key":"name","op":"i_like"');
+            expect(query).assertContain('"key":"pkg_name","op":"i_like"');
+            expect(scoped.and?.length).assertEqual(2);
+            const global = JSON.stringify(collectionExpression({ title: '应用' }, 'note'));
+            expect(global.includes('i_like')).assertFalse();
         });
         it('timelineDropsRepeatedSnapshotsButKeepsSizeAndPriceChanges', 0, () => {
             const changes = versionChanges([

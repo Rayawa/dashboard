@@ -224,7 +224,6 @@ export const SUBMIT_PLATFORM: string = `ray_dashboard/${APP_VERSION}-${deviceInf
 export const ROUTE_RANKINGS = 'MarketRankingsPage';
 export const ROUTE_APP_COLLECTION = 'AppCollectionPage';
 export const ROUTE_TOPICS = 'TopicsPage';
-export const ROUTE_COLLECTION_MANAGEMENT = 'CollectionManagementPage';
 export const STORAGE_KEY_LOCAL_COLLECTION = 'localCollection';
 export const DISCOVERY_PAGE_SIZE: number = 20;
 

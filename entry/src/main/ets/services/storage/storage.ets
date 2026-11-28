@@ -230,10 +230,8 @@ export async function setVibrationLevel(level: number): Promise<void> {
 }
 
 function normalizeLightFieldLevel(level: number): number {
-    const normalized = level === 0 || level === 1 || level === 2 ?
-        level : DEFAULT_SETTINGS.lightFieldLevel;
-    // 高亮档依赖 API 24 的 HDR 合成滤镜；低版本即使读到旧数据也安全回落到明亮。
-    return normalized === 2 && deviceInfo.sdkApiVersion < 24 ? DEFAULT_SETTINGS.lightFieldLevel : normalized;
+    // 已保存的旧高亮档回落到明亮。
+    return level === 0 || level === 1 ? level : DEFAULT_SETTINGS.lightFieldLevel;
 }
 
 export async function getLightFieldLevel(): Promise<number> {
@@ -312,7 +310,7 @@ export async function updateSettings(settings: Partial<AppSettings>): Promise<vo
     if (settings.vibrationLevel !== undefined) updates.push({ key: KEY_VIBRATION_LEVEL,
         value: [0, 1, 2].includes(settings.vibrationLevel) ? settings.vibrationLevel : DEFAULT_SETTINGS.vibrationLevel });
     if (settings.lightFieldLevel !== undefined) updates.push({ key: KEY_LIGHT_FIELD_LEVEL,
-        value: [0, 1, 2].includes(settings.lightFieldLevel) ? settings.lightFieldLevel : DEFAULT_SETTINGS.lightFieldLevel });
+        value: normalizeLightFieldLevel(settings.lightFieldLevel) });
     if (settings.immersiveMaterialLevel !== undefined) updates.push({ key: KEY_IMMERSIVE_MATERIAL_LEVEL,
         value: [0, 1, 2].includes(settings.immersiveMaterialLevel) ? settings.immersiveMaterialLevel : DEFAULT_SETTINGS.immersiveMaterialLevel });
     if (settings.holdCheckON !== undefined) updates.push({ key: KEY_HOLD_CHECK, value: settings.holdCheckON });
@@ -424,5 +422,33 @@ export function removeCollectedItems(appIds: string[], developerIds: string[]): 
     return editLocalCollection((value: LocalCollection): void => {
         value.apps = value.apps.filter((item: SavedApp) => !apps.has(item.appId));
         value.developers = value.developers.filter((item: FollowedDeveloper) => !developers.has(item.developerId));
+    });
+}
+
+/** 仅重排本次拖动涉及的记录，保留同时新增或已经移除的收藏。 */
+export function reorderCollectedItems(ids: string[], developers: boolean): Promise<void> {
+    const positions: Map<string, number> = new Map<string, number>();
+    ids.forEach((id: string, index: number): void => { positions.set(id, index); });
+    return editLocalCollection((value: LocalCollection): void => {
+        if (developers) {
+            const ordered = value.developers.filter((item: FollowedDeveloper) => positions.has(item.developerId))
+                .sort((a: FollowedDeveloper, b: FollowedDeveloper) =>
+                    (positions.get(a.developerId) ?? 0) - (positions.get(b.developerId) ?? 0));
+            let index = 0;
+            value.developers = value.developers.map((item: FollowedDeveloper) =>
+                positions.has(item.developerId) ? ordered[index++] : item);
+        } else {
+            const ordered = value.apps.filter((item: SavedApp) => positions.has(item.appId))
+                .sort((a: SavedApp, b: SavedApp) => (positions.get(a.appId) ?? 0) - (positions.get(b.appId) ?? 0));
+            let index = 0;
+            value.apps = value.apps.map((item: SavedApp) => positions.has(item.appId) ? ordered[index++] : item);
+        }
+    });
+}
+
+export function updateFollowedDeveloperCount(id: string, count: number): Promise<void> {
+    return editLocalCollection((value: LocalCollection): void => {
+        value.developers = value.developers.map((item: FollowedDeveloper): FollowedDeveloper =>
+            item.developerId === id ? { developerId: id, developerName: item.developerName, appCount: count } : item);
     });
 }

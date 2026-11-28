@@ -386,10 +386,13 @@ export interface SavedApp {
     packageName: string;
     name: string;
     iconUrl: string;
+    developerName?: string;
+    category?: string;
 }
 export interface FollowedDeveloper {
     developerId: string;
     developerName: string;
+    appCount?: number;
 }
 export interface LocalCollection {
     apps: SavedApp[];

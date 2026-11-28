@@ -11,15 +11,14 @@ Dashboard est le client natif de `harmony_get_market`. Il consulte les informati
 - Appareils : téléphone, tablette et 2in1
 - Branche de développement actuelle : `v3.0.0(20)`
 
-## Interface de la version 3.0.0
+## Interface
 
-La page racine utilise `HdsNavigation`, les pages enfants utilisent `HdsNavDestination` et cinq pages principales sont reliées par des `HdsTabs` à titre fixe. La barre inférieure ne se masque plus automatiquement et n’utilise plus de taille définie manuellement :
+La page racine utilise `HdsNavigation`, les pages enfants utilisent `HdsNavDestination` et quatre pages principales sont reliées par des `HdsTabs` à titre fixe. La barre inférieure ne se masque plus automatiquement et n’utilise plus de taille définie manuellement :
 
-1. **Site S** — préchauffe et met en cache sa page ArkWeb au démarrage de l’application, puis permet de partager la page courante par le système, par contact ou par geste dans l’air. Un viewport Web indépendant maintient les fenêtres de détail flottantes dans la vue courante.
-2. **Accueil** — indique que le total correspond aux applications plus les services atomiques ; sur écran large, les totaux, l’état du service et les derniers ajouts sont affichés côte à côte.
-3. **Favoris** — applications et développeurs, avec sélection et suppression groupée dans la page de gestion.
-4. **Détails des applications** — regroupe en haut la recherche et le sélecteur aperçu/liste. La liste prend en charge les filtres par type et par champ, le tri et la pagination.
-5. **Mon espace** — affiche l’icône et les noms de l’application, les réglages, les liens supplémentaires, la version, le copyright et les informations ICP. Le tutoriel n’est disponible qu’ici afin de ne pas le dupliquer dans la barre de titre ; « Nous contacter » ouvre une feuille semi-modale refermable.
+1. **Accueil** — indique que le total correspond aux applications plus les services atomiques ; sur écran large, les totaux, l’état du service et les derniers ajouts sont affichés côte à côte.
+2. **Favoris** — applications et développeurs, avec retrait par balayage ou par sélection multiple depuis un appui long. Vous pouvez réordonner les favoris par glisser-déposer et choisir deux, trois ou quatre colonnes en pinçant.
+3. **Détails des applications** — regroupe en haut la recherche et le sélecteur aperçu/liste. La liste prend en charge les filtres par type et par champ, le tri et la pagination.
+4. **Mon espace** — affiche l’icône et les noms de l’application, les réglages, les liens supplémentaires, la version, le copyright et les informations ICP. Le tutoriel n’est disponible qu’ici afin de ne pas le dupliquer dans la barre de titre ; « Nous contacter » ouvre une feuille semi-modale refermable.
 
 La liste, les résultats de recherche, les liens profonds et l’entrée de partage système utilisent le même modèle natif de détail :
 
@@ -31,7 +30,7 @@ La page de détail contient un résumé, des métadonnées compactes sous forme 
 
 La continuité inter-appareils mémorise l’onglet principal, la sous-vue Détails, la cible native et la position de défilement. L’appareil cible restaure `pages/Dashboard` avant de revenir à l’onglet ou au détail correspondant. Seule la version 3.0.0 ou ultérieure accepte le format actuel de continuité.
 
-L’Accueil et les Détails des applications prennent en charge l’actualisation depuis le haut. Lors du partage, la barre de titre du site S lit l’URL ArkWeb courante : les trois modes de partage envoient donc toujours la page affichée. Lorsqu’une fenêtre de détail du site est ouverte, l’action Retour du système ou le geste de retour ferme d’abord cette fenêtre. Un nouvel appui sur l’onglet Site S sélectionné revient à la page d’accueil du site.
+La liste d’un développeur s’actualise par un geste vers le bas et permet de rechercher ses applications ou de saisir un numéro de page. Le site S se trouve dans Mon espace → Liens partenaires.
 
 La version 3.2.0 ajoute le classement de réputation, le chargement différé des détails, le rendu linéaire des graphiques, la recherche paginée et des optimisations du démarrage, du cache et des listes.
 
@@ -65,8 +64,8 @@ Mon espace → Réglages enregistre le nom d’utilisateur, l’intensité des v
 
 - Le nom d’utilisateur est joint aux demandes de soumission ; s’il est vide, le nom de l’appareil est utilisé.
 - Les vibrations proposent les niveaux Désactivé, Dynamique et Fort. Le contrôle est masqué lorsqu’il n’existe pas de matériel de vibration.
-- L’effet de champ lumineux propose les niveaux Faible, Lumineux et Haute luminosité. Le dernier dépend de la composition HDR de l’API 24 ; avec l’API 23 ou sans HDR global, l’application revient sans risque au niveau Lumineux.
-- L’application déclare les autorisations réseau, état du réseau, luminosité HDR, détection de gestes et vibration. Les capacités optionnelles disposent d’un comportement de repli.
+- L’effet lumineux à l’appui conserve les niveaux Faible et Lumineux. Un réglage Haute luminosité enregistré précédemment revient au niveau Lumineux.
+- L’application déclare les autorisations réseau, état du réseau, détection de gestes et vibration. Les capacités optionnelles disposent d’un comportement de repli.
 
 ## Mise en page adaptative et accessibilité
 
@@ -92,8 +91,7 @@ entry/src/main/ets/
 ├── abilities/
 ├── pages/
 │   ├── Dashboard.ets
-│   ├── main/          SStationPage, HomePage, CollectionPage, AppsPage, MyPage
-│   ├── collection/    CollectionManagementPage
+│   ├── main/          HomePage, CollectionPage, AppsPage, MyPage
 │   ├── search/
 │   ├── detail/
 │   ├── discovery/
@@ -137,8 +135,8 @@ Les routes réellement exposées par le back-end font foi. Consultez `API.md`, `
 2. Installez le SDK HarmonyOS 26.0.0 et conservez la compatibilité minimale avec l’API 20.
 3. Configurez un profil de signature local valide ; les chemins absolus d’un autre poste ne peuvent pas être réutilisés directement.
 4. Compilez et testez les cibles téléphone, tablette ou 2in1 sur un appareil ou un émulateur.
-5. Vérifiez le repli en réseau faible, le nettoyage du cache, les thèmes clair/sombre, les seuils 600/840vp, l’unique entrée de partage reçue, les trois modes de partage sur le site S et la page de détail, la position de continuité, le défilement et le saut de page du tableau, ainsi que la lecture par le lecteur d’écran.
-6. Sur les appareils avec et sans HDR et matériel de vibration, vérifiez l’affichage des réglages, les replis et l’avertissement de Haute luminosité.
+5. Vérifiez le repli en réseau faible, le nettoyage du cache, les thèmes clair/sombre, les seuils 600/840vp, l’unique entrée de partage reçue, le partage depuis les détails et les liens partenaires, la position de continuité, le défilement et le saut de page du tableau, ainsi que la lecture par le lecteur d’écran.
+6. Sur les appareils avec et sans matériel de vibration, vérifiez l’affichage des réglages et les comportements de repli.
 
 ## Confidentialité et mentions
 

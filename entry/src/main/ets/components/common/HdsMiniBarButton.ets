@@ -1,7 +1,7 @@
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { hdsEffect, HdsTabs, HdsTabsController } from '@kit.UIDesignKit';
 import { curves } from '@kit.ArkUI';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { HDS_MATERIAL_TYPE_ADAPTIVE } from '../../config/platformCompatibility';
 
 /**
@@ -44,7 +44,6 @@ export struct HdsMiniBarButton {
     .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
     .visualEffect(pressVisualEffect(
       this.pressed, hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 6, 96))
-    .compositingFilter(pressLightFieldFilter(this.pressed))
     .onTouch((event: TouchEvent): void => {
       if (event.type === TouchType.Down) {
         this.pressed = true;

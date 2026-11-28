@@ -1,3 +1,4 @@
+import { EmptyState } from '../../components/common/EmptyState';
 import { UPDATE_LOGS } from '../../config/updateLogs';
 import type { UpdateLog } from '../../models/updateLogTypes';
 import { UpdateLogCard } from '../../components/settings/UpdateLogCard';
@@ -80,21 +81,7 @@ struct AppLogPage {
                     .alignItems(HorizontalAlign.Center)
 
                     if (this.filteredLogs.length === 0) {
-                        Column() {
-                            Image($r("app.media.empty"))
-                                .borderRadius($r("sys.float.corner_radius_level6"))
-                                .accessibilityText('没有符合筛选条件的更新日志')
-                            Text("暂无符合条件的日志")
-                                .fontWeight(800)
-                                .fontSize(30)
-                                .margin({ top: 10 })
-                                .fontColor($r("app.color.diff_content"))
-                        }
-                        .width("100%")
-                        .justifyContent(FlexAlign.Center)
-                        .alignItems(HorizontalAlign.Center)
-                        .accessibilityGroup(true)
-                        .accessibilityText('暂无符合条件的日志');
+                        EmptyState({ message: '暂无符合条件的日志' })
                     }
                 }
                 .margin({ bottom: 20 })

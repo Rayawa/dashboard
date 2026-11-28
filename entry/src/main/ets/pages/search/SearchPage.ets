@@ -15,7 +15,7 @@ import {
     contentEnterTransition,
     startStaggerEnterAnimation,
 } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import type {
     ApiDataResult, AppDetailPayload, AppRouteTarget, BaseAPIResponse, MarketApp, PageInfo, SearchTarget,
     SubmitAppBody,
@@ -390,7 +390,6 @@ export struct SearchPage {
             .animation({ duration: 120, curve: Curve.EaseOut })
             .visualEffect(pressVisualEffect(
                 this.pressedControl === `tag-${value}`, hdsEffect.PointLightIlluminatedType.BORDER, 5, 84))
-            .compositingFilter(pressLightFieldFilter(this.pressedControl === `tag-${value}`))
             .onTouch((event: TouchEvent): void => this.updateControlPress(`tag-${value}`, event))
             .onClick(() => {
                 this.vibrate();
@@ -414,7 +413,6 @@ export struct SearchPage {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'back',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'back'))
                         .onTouch((event: TouchEvent): void => this.updateControlPress('back', event))
                         .onClick(() => { this.vibrate(); if (this.onClose) this.onClose(); })
                         .accessibilityText('关闭应用搜索并返回应用页面')
@@ -427,7 +425,6 @@ export struct SearchPage {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'search',
                             hdsEffect.PointLightIlluminatedType.BORDER, 6, 96))
-                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'search'))
                         .onTouch((event: TouchEvent): void => this.updateControlPress('search', event))
                         .geometryTransition(this.geometryId, { follow: true })
                         .transition(TransitionEffect.opacity(0.99))

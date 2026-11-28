@@ -1,7 +1,7 @@
 import type { MarketApp } from '../../models/types';
 import { hdsEffect } from '@kit.UIDesignKit';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 
 @Component
 export struct AppIdentity {
@@ -41,7 +41,6 @@ export struct AppIdentity {
                 .animation({ duration: 120, curve: Curve.EaseOut })
                 .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'developer-link',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'developer-link'))
                 .onTouch((event: TouchEvent): void => this.interaction.touch('developer-link', event))
                 .onClick((): void => { this.interaction.activate('developer-link'); this.onOpenDeveloper(); })
                 .accessibilityText(`开发公司${this.app?.developer_name || '未知'}，点击查看全部应用`)

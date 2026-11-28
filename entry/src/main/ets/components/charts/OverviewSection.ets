@@ -9,7 +9,7 @@ import { OVERVIEW_COLLAPSED_SDK_COUNT, MIN_PRESS_FEEDBACK_MS } from '../../confi
 import { hdsEffect } from '@kit.UIDesignKit';
 import { getContinuationState, setContinuationOverviewState } from '../../state/appState';
 import { fetchApiHistory, fetchRatingDistribution, fetchSdkDistribution } from '../../services/api/MarketApi';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { vibration } from '../../utils/device/vibration';
 import type { BaseAPIResponse, ChartViewportState, RatingDistribution } from '../../models/types';
 import { DownloadGrowthSection } from './DownloadGrowthSection';
@@ -292,7 +292,6 @@ export struct OverviewSection {
                             .visualEffect(pressVisualEffect(
                                 this.pressedControl === label,
                                 hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                            .compositingFilter(pressLightFieldFilter(this.pressedControl === label))
                             .onTouch((event: TouchEvent): void => {
                                 if (event.type === TouchType.Down) this.beginControlPress(label);
                                 else if (event.type === TouchType.Up) {
@@ -343,7 +342,6 @@ export struct OverviewSection {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'sdk-expand',
                             hdsEffect.PointLightIlluminatedType.BORDER, 5, 84))
-                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'sdk-expand'))
                         .onTouch((event: TouchEvent): void => {
                             if (event.type === TouchType.Down) this.beginControlPress('sdk-expand');
                             else if (event.type === TouchType.Up) {

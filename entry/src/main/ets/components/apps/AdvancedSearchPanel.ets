@@ -9,7 +9,7 @@ import {
 import type { SearchOperatorOption } from '../../domain/search/SearchExpression';
 import type { SearchCondition, SearchExpression, SearchOperator } from '../../models/types';
 import { cancelStaggerEnterAnimation, contentEnterTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { vibration } from '../../utils/device/vibration';
 
 /**
@@ -131,7 +131,6 @@ export struct AdvancedSearchPanel {
                 .animation({ duration: 120, curve: Curve.EaseOut })
                 .visualEffect(pressVisualEffect(this.pressedControl === 'logic',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                .compositingFilter(pressLightFieldFilter(this.pressedControl === 'logic'))
                 .onTouch((event: TouchEvent): void => this.updatePressed('logic', event))
                 .onSelect((index: number): void => {
                     this.vibrate();
@@ -152,7 +151,6 @@ export struct AdvancedSearchPanel {
                             .animation({ duration: 120, curve: Curve.EaseOut })
                             .visualEffect(pressVisualEffect(this.pressedControl === `field-${index}`,
                                 hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                            .compositingFilter(pressLightFieldFilter(this.pressedControl === `field-${index}`))
                             .onTouch((event: TouchEvent): void => this.updatePressed(`field-${index}`, event))
                             .onSelect((fieldIndex: number): void => {
                                 this.vibrate();
@@ -172,7 +170,6 @@ export struct AdvancedSearchPanel {
                             .animation({ duration: 120, curve: Curve.EaseOut })
                             .visualEffect(pressVisualEffect(this.pressedControl === `operator-${index}`,
                                 hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                            .compositingFilter(pressLightFieldFilter(this.pressedControl === `operator-${index}`))
                             .onTouch((event: TouchEvent): void => this.updatePressed(`operator-${index}`, event))
                             .onSelect((operatorIndex: number): void => {
                                 this.vibrate();
@@ -190,7 +187,6 @@ export struct AdvancedSearchPanel {
                                 .animation({ duration: 120, curve: Curve.EaseOut })
                                 .visualEffect(pressVisualEffect(this.pressedControl === `value-${index}`,
                                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 4, 72))
-                                .compositingFilter(pressLightFieldFilter(this.pressedControl === `value-${index}`))
                                 .onTouch((event: TouchEvent): void => this.updatePressed(`value-${index}`, event))
                                 .onChange((value: string): void =>
                                     this.updateCondition(index, condition.key, condition.op, value))
@@ -205,7 +201,6 @@ export struct AdvancedSearchPanel {
                                 .animation({ duration: 120, curve: Curve.EaseOut })
                                 .visualEffect(pressVisualEffect(this.pressedControl === `remove-${index}`,
                                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                                .compositingFilter(pressLightFieldFilter(this.pressedControl === `remove-${index}`))
                                 .onTouch((event: TouchEvent): void => this.updatePressed(`remove-${index}`, event))
                                 .onClick((): void => this.removeCondition(index))
                                 .accessibilityText(`删除第${index + 1}个高级搜索条件`)
@@ -233,7 +228,6 @@ export struct AdvancedSearchPanel {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'add',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'add'))
                     .onTouch((event: TouchEvent): void => this.updatePressed('add', event))
                     .onClick((): void => this.addCondition())
                 Button('应用高级搜索', { stateEffect: false }).height(40).margin(3)
@@ -243,7 +237,6 @@ export struct AdvancedSearchPanel {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'apply',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'apply'))
                     .onTouch((event: TouchEvent): void => this.updatePressed('apply', event))
                     .onClick((): void => this.apply())
                 Button('清除高级搜索', { stateEffect: false }).height(40).margin(3)
@@ -253,7 +246,6 @@ export struct AdvancedSearchPanel {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'clear',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'clear'))
                     .onTouch((event: TouchEvent): void => this.updatePressed('clear', event))
                     .onClick((): void => this.clear())
             }.width('100%')

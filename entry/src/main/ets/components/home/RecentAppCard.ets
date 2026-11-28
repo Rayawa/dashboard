@@ -1,9 +1,10 @@
+import { appEntry, showAppEntryActions } from '../../ui/interaction/AppEntryActions';
 import type { MarketApp } from '../../models/types';
 import { formatDateTime } from '../../utils/format/format';
 import { vibration } from '../../utils/device/vibration';
 import { curves } from '@kit.ArkUI';
 import { hdsEffect } from '@kit.UIDesignKit';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 
 @Component
 export struct RecentAppCard {
@@ -60,7 +61,6 @@ export struct RecentAppCard {
         .scale({ x: this.pressed ? 0.975 : 1, y: this.pressed ? 0.975 : 1 })
         .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
         .visualEffect(pressVisualEffect(this.pressed, hdsEffect.PointLightIlluminatedType.BORDER))
-        .compositingFilter(pressLightFieldFilter(this.pressed))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) {
                 this.pressed = true;
@@ -68,6 +68,9 @@ export struct RecentAppCard {
                 this.pressed = false;
             }
         })
+        .gesture(LongPressGesture().onAction((): void => {
+            showAppEntryActions(this.getUIContext(), appEntry(this.app));
+        }))
         .onClick(() => {
             if (this.vibrationLevel > 0) vibration.dotVibration();
             this.onOpen(this.app);

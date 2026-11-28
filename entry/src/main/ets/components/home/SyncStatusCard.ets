@@ -2,7 +2,7 @@ import { hdsEffect } from '@kit.UIDesignKit';
 import { formatDateTime, formatDuration, formatExactCount } from '../../utils/format/format';
 import type { SyncDuration, SyncStatusInfo } from '../../models/types';
 import { cancelStaggerEnterAnimation, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 
 function durationSeconds(duration: SyncDuration | undefined): number | undefined {
     if (!duration) return undefined;
@@ -154,7 +154,6 @@ export struct SyncStatusCard {
         .scale({ x: this.pressed ? 0.985 : 1, y: this.pressed ? 0.985 : 1 })
         .animation({ duration: 130, curve: Curve.EaseOut })
         .visualEffect(pressVisualEffect(this.pressed, hdsEffect.PointLightIlluminatedType.BORDER))
-        .compositingFilter(pressLightFieldFilter(this.pressed))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) this.pressed = true;
             else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressed = false;

@@ -11,15 +11,14 @@ Dashboard Application Viewer is the native client for `harmony_get_market`. It q
 - Devices: phone, tablet, and 2in1
 - Current development branch: `v3.0.0(20)`
 
-## Version 3.0.0 interface
+## Interface
 
-The root page uses `HdsNavigation`, child pages use `HdsNavDestination`, and five main pages are connected by fixed-title `HdsTabs`. The bottom bar no longer auto-hides or uses its previous layout:
+The root page uses `HdsNavigation`, child pages use `HdsNavDestination`, and four main pages are connected by fixed-title `HdsTabs`. The bottom bar no longer auto-hides or uses its previous layout:
 
-1. **S Site** — warms up and caches its ArkWeb page at app startup and supports sharing the current page, Knock-to-Share, and air-gesture sharing. An independent Web viewport keeps floating detail dialogs in the current view.
-2. **Home** — shows that the total equals applications plus Atomic Services; wide layouts place totals, service status, and recently listed apps side by side.
-3. **Favorites** — switches between applications and developers; the management page supports selection and batch removal.
-4. **App Details** — places search and an overview/list switcher at the top. The list supports type and field filters, sorting, and pagination.
-5. **My** — shows the app icon and names, settings, additional links, version, copyright, and ICP filing information. The tutorial is intentionally available here only, rather than duplicated in the title bar; Contact Us opens as a dismissible half-modal sheet.
+1. **Home** — shows that the total equals applications plus Atomic Services; wide layouts place totals, service status, and recently listed apps side by side.
+2. **Favorites** — switches between applications and developers; swipe to remove a favorite or long-press for selection, batch removal, and drag sorting. Pinch to switch between two, three, and four columns.
+3. **App Details** — places search and an overview/list switcher at the top. The list supports type and field filters, sorting, and pagination.
+4. **My** — shows the app icon and names, settings, additional links, version, copyright, and ICP filing information. The tutorial is intentionally available here only, rather than duplicated in the title bar; Contact Us opens as a dismissible half-modal sheet.
 
 The app list, search results, deep links, and system-share entry all use the same native detail template:
 
@@ -31,7 +30,7 @@ The detail page contains an app summary, compact tag-and-text metadata, screensh
 
 Cross-device continuation saves the selected main tab, App Details subview, native detail target, and scroll position. The target device restores `pages/Dashboard` before navigating back to the corresponding tab or detail location. Only version 3.0.0 or later accepts the current continuation format.
 
-Home and App Details support pull-to-refresh from the top. The S Site title bar reads the current ArkWeb URL at share time, so system sharing, Knock-to-Share, and air-gesture sharing always send the current page. While an in-page detail dialog is open, the system Back action or back-swipe closes that dialog first. Re-tapping the selected S Site tab returns to the S Site home page.
+Developer lists support pull-to-refresh, search within the developer’s apps, and page jumps. S Site is available under My → Friend Links.
 
 Version 3.2.0 adds reputation rankings, deferred detail sections, linear chart drawing with frame coalescing, paginated search, lazy app rows, and startup/cache/lifecycle improvements.
 
@@ -65,8 +64,8 @@ My → Settings persists the username, vibration intensity, light-field effect, 
 
 - The username is included with submission requests; when left blank, the device name is used.
 - Vibration offers Off, Dynamic, and Strong levels. The control is hidden on devices without vibration hardware.
-- Light-field effects offer Dim, Bright, and High-Brightness levels. The last option requires API 24 HDR compositing; API 23 or devices without global HDR safely fall back to Bright.
-- The app declares network, network-status, HDR-brightness, gesture-detection, and vibration permissions. Optional capabilities have fallback behavior when unavailable.
+- Press lighting retains the Dim and Bright levels. A previously saved High-Brightness level falls back to Bright.
+- The app declares network, network-status, gesture-detection, and vibration permissions. Optional capabilities have fallback behavior when unavailable.
 
 ## Responsive layout and accessibility
 
@@ -92,8 +91,7 @@ entry/src/main/ets/
 ├── abilities/
 ├── pages/
 │   ├── Dashboard.ets
-│   ├── main/          SStationPage, HomePage, CollectionPage, AppsPage, MyPage
-│   ├── collection/    CollectionManagementPage
+│   ├── main/          HomePage, CollectionPage, AppsPage, MyPage
 │   ├── search/
 │   ├── detail/
 │   ├── discovery/
@@ -137,8 +135,8 @@ The back end's runtime routes are authoritative. See `API.md`, `API_DOCS.md`, an
 2. Install HarmonyOS SDK 26.0.0 and keep the minimum compatible version at API 20.
 3. Configure a valid local signing profile; absolute paths from another developer's machine cannot be reused directly.
 4. Build and test phone, tablet, or 2in1 targets on a device or emulator.
-5. Verify weak-network fallback, cache clearing, light/dark themes, 600/840vp breakpoints, the single inbound share entry, all three sharing modes on the S Site and detail page, continuation position, table scrolling/page jumps, and screen-reader output.
-6. On devices with and without HDR and vibration hardware, verify settings visibility, fallback behavior, and the High-Brightness warning.
+5. Verify weak-network fallback, cache clearing, light/dark themes, 600/840vp breakpoints, the single inbound share entry, sharing from app details and friend links, continuation position, table scrolling/page jumps, and screen-reader output.
+6. On devices with and without vibration hardware, verify settings visibility and fallback behavior.
 
 ## Privacy and notices
 

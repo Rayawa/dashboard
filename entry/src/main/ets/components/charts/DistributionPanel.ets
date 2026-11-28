@@ -2,7 +2,7 @@ import { formatSdkLabel } from '../../utils/format/format';
 import { common } from '@kit.AbilityKit';
 import { hdsEffect } from '@kit.UIDesignKit';
 import { formatCount } from '../../utils/format/format';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { vibration } from '../../utils/device/vibration';
 import { OVERVIEW_COLLAPSED_SDK_COUNT, MIN_PRESS_FEEDBACK_MS } from '../../config/constants';
 import { chartLegendColumns } from '../../ui/charts/chartLayout';
@@ -437,7 +437,6 @@ export struct DistributionPanel {
             .scale({ x: this.pressed ? 0.985 : 1, y: this.pressed ? 0.985 : 1 })
             .animation({ duration: 120, curve: Curve.EaseOut })
             .visualEffect(pressVisualEffect(this.pressed, hdsEffect.PointLightIlluminatedType.BORDER, 4, 100))
-            .compositingFilter(pressLightFieldFilter(this.pressed))
             .onReady((): void => {
                 this.canvasReady = true;
                 this.animatePie();
@@ -489,7 +488,6 @@ export struct DistributionPanel {
                     .visualEffect(pressVisualEffect(
                         this.pressedControl === label,
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === label))
                     .onTouch((event: TouchEvent): void => {
                         if (event.type === TouchType.Down) this.beginControlPress(label);
                         else if (event.type === TouchType.Up) {
@@ -539,7 +537,6 @@ export struct DistributionPanel {
                             .animation({ duration: 120, curve: Curve.EaseOut })
                             .visualEffect(pressVisualEffect(this.pressedControl === 'expand',
                                 hdsEffect.PointLightIlluminatedType.BORDER, 5, 84))
-                            .compositingFilter(pressLightFieldFilter(this.pressedControl === 'expand'))
                             .onTouch((event: TouchEvent): void => {
                                 if (event.type === TouchType.Down) this.beginControlPress('expand');
                                 else if (event.type === TouchType.Up) {

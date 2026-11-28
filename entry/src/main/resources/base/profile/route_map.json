@@ -39,11 +39,6 @@
       "name": "TopicsPage",
       "pageSourceFile": "src/main/ets/pages/discovery/TopicsPage.ets",
       "buildFunction": "TopicsPageBuilder"
-    },
-    {
-      "name": "CollectionManagementPage",
-      "pageSourceFile": "src/main/ets/pages/collection/CollectionManagementPage.ets",
-      "buildFunction": "CollectionManagementPageBuilder"
     }
   ]
 }

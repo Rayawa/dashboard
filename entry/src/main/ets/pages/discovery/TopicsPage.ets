@@ -1,3 +1,4 @@
+import { DiscoveryGrid } from '../../components/discovery/DiscoveryGrid';
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { HdsNavigationMenuItemOptions } from '@kit.UIDesignKit';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
@@ -73,19 +74,7 @@ export struct TopicsPage {
                 empty: this.apps.length + this.topics.length === 0,
                 emptyText: this.target.topicId ? '专题暂无已收录应用' : '暂无专题',
                 onRetry: (): void => { this.load(true); } })
-            ForEach(this.topics, (topic: TopicSummary, index: number) => {
-                AppSummaryRow({ enterSpeed: 2, enterOrder: index, showIcon: false, name: topic.title || '未命名专题',
-                    subtitle: `${topic.subtitle || ''}\n收录于 ${formatDateTime(topic.created_at)}`.trim(),
-                    onOpen: (): void => {
-                        openMarketTopic(this.pageStack, { topicId: topic.substance_id, title: topic.title });
-                    } })
-            }, (topic: TopicSummary) => topic.substance_id)
-            ForEach(this.apps.slice((this.page - 1) * DISCOVERY_PAGE_SIZE, this.page * DISCOVERY_PAGE_SIZE), (app: TopicApp, index: number) => {
-                AppSummaryRow({ enterSpeed: 2, enterOrder: index, appId: app.app_id, packageName: app.pkg_name, name: app.name, iconUrl: app.icon_url, subtitle: `专题：${this.target.title || '当前专题'}`,
-                    onOpen: (): void => {
-                        openDiscoveryApp(this.pageStack, { appId: app.app_id, packageName: app.pkg_name });
-                    } })
-            }, (app: TopicApp) => app.app_id)
+            DiscoveryGrid({ content: (): void => { this.rows(); } })
             BrowserPagination({ enterSpeed: 2, page: this.page, total: this.target.topicId ? this.apps.length : this.total,
                 pageSize: DISCOVERY_PAGE_SIZE, loading: this.loading,
                 onPage: (page: number): void => {
@@ -94,6 +83,27 @@ export struct TopicsPage {
                 } })
         }.width('100%')
     }
+    @Builder
+    private rows(): void {
+        ForEach(this.topics, (topic: TopicSummary, index: number) => {
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: index, showIcon: false, name: topic.title || '未命名专题',
+                    subtitle: `${topic.subtitle || ''}\n收录于 ${formatDateTime(topic.created_at)}`.trim(),
+                    onOpen: (): void => {
+                        openMarketTopic(this.pageStack, { topicId: topic.substance_id, title: topic.title });
+                    } })
+            }
+        }, (topic: TopicSummary) => topic.substance_id)
+        ForEach(this.apps.slice((this.page - 1) * DISCOVERY_PAGE_SIZE, this.page * DISCOVERY_PAGE_SIZE), (app: TopicApp, index: number) => {
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: index, appId: app.app_id, packageName: app.pkg_name, name: app.name, iconUrl: app.icon_url, subtitle: `专题：${this.target.title || '当前专题'}`,
+                    onOpen: (): void => {
+                        openDiscoveryApp(this.pageStack, { appId: app.app_id, packageName: app.pkg_name });
+                    } })
+            }
+        }, (app: TopicApp) => app.app_id)
+    }
+
     build() {
         MarketPageFrame({ resetKey: String(this.page), title: this.target.title || '专题浏览',
             busy: this.loading, menuProvider: (_busy: boolean): HdsNavigationMenuItemOptions[] => [{ content: { label: '刷新专题', icon: $r('sys.symbol.arrow_clockwise'), isEnabled: !this.loading,

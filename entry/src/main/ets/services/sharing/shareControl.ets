@@ -109,10 +109,10 @@ export class WebShareManager {
   /**
    * 1. 系统分享按钮触发方法 (使用注入的数据)
    */
-  public async showSystemShare(url?: string): Promise<void> {
+  public async showSystemShare(url?: string, data?: WebShareData): Promise<void> {
     try {
-      this.refreshShareData();
-      const finalUrl = url || this.currentUrl;
+      if (!data) this.refreshShareData();
+      const finalUrl = data?.url || url || this.currentUrl;
 
       if (!finalUrl || finalUrl === "about:blank") {
         Logger.error(TAG, "Share failed: URL is empty");
@@ -124,8 +124,8 @@ export class WebShareManager {
       const shareData: systemShare.SharedData = new systemShare.SharedData({
         utd: uniformTypeDescriptor.UniformDataType.HYPERLINK,
         content: finalUrl,
-        title: this.currentTitle,
-        description: this.currentDescription || finalUrl,
+        title: data?.title || this.currentTitle,
+        description: (data ? data.description : this.currentDescription) || finalUrl,
         thumbnail: this.currentThumbnail
       });
 
@@ -136,6 +136,7 @@ export class WebShareManager {
       });
     } catch (err) {
       Logger.error(TAG, `System share error: ${(err as BusinessError).message}`);
+      if (data) throw new Error('系统分享暂不可用');
     }
   }
 

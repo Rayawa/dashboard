@@ -3,9 +3,8 @@ import lazy { RankingPage } from './discovery/RankingPage';
 import lazy { AppCollectionPage } from './discovery/AppCollectionPage';
 import lazy { TopicsPage } from './discovery/TopicsPage';
 import lazy { CollectionPage } from './main/CollectionPage';
-import lazy { CollectionManagementPage } from './collection/CollectionManagementPage';
 import type { RankingTarget, AppCollectionTarget, TopicTarget } from '../models/types';
-import { ROUTE_RANKINGS, ROUTE_APP_COLLECTION, ROUTE_TOPICS, ROUTE_COLLECTION_MANAGEMENT } from '../config/constants';
+import { ROUTE_RANKINGS, ROUTE_APP_COLLECTION, ROUTE_TOPICS } from '../config/constants';
 import {
   BlurStrategy,
   HdsNavigation,
@@ -14,7 +13,7 @@ import {
   HdsTabsController,
   ScrollEffectType,
 } from '@kit.UIDesignKit';
-import { curves, LengthMetrics, PromptAction, SegmentButtonV2Items, SymbolGlyphModifier } from '@kit.ArkUI';
+import { LengthMetrics, PromptAction, SegmentButtonV2Items, SymbolGlyphModifier } from '@kit.ArkUI';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { getFirstLaunch } from '../services/storage/storage';
 import {
@@ -28,12 +27,6 @@ import {
   MAIN_TAB_DEFAULT,
   MAIN_TAB_HOME,
   MAIN_TAB_MY,
-  MAIN_TAB_S_STATION,
-  S_STATION_COMMAND_BACK,
-  S_STATION_COMMAND_HOME,
-  S_STATION_COMMAND_NONE,
-  S_STATION_COMMAND_SHARE,
-  S_STATION_COMMAND_SCROLL_TOP,
   ROUTE_APP_DETAIL,
   ROUTE_APP_LOG,
   ROUTE_DEVELOPER,
@@ -65,7 +58,6 @@ import lazy { DeveloperPage } from './settings/DeveloperPage';
 import lazy { WebPageBuilder } from './web/WebPage';
 import type { WebPageParams } from './web/WebPage';
 import { HdsTitleBarSegment } from '../components/common/HdsTitleBarSegment';
-import lazy { SStationNodeParams, SStationPreloadNodeController } from '../ui/station/SStationPreloadNode';
 import { reportUserTelemetry } from '../services/telemetry/TelemetryService';
 
 interface MainTab {
@@ -89,11 +81,8 @@ interface MainTitleMenuItem {
 struct Dashboard {
     @Provide('pageStack') pageStack: NavPathStack = new NavPathStack();
     private tabsController: HdsTabsController = new HdsTabsController();
-    private sStationNodeController?: SStationPreloadNodeController;
-    @State private stationInitialized: boolean = false;
     @State private mainVisible: boolean = true;
     @StorageLink('applicationActive') @Watch('onApplicationActivityChanged') private applicationActive: boolean = true;
-    private stationPreload?: IdleTask;
     private telemetryTask?: IdleTask;
     private prompt: PromptAction = this.getUIContext().getPromptAction();
     @StorageLink('vibrationLevel') private vibrationLevel: number = 1;
@@ -108,11 +97,9 @@ struct Dashboard {
     @State private appsSearchCommandVersion: number = 0;
     @State private appsSearchOpen: boolean = false;
     @State private appsViewIndexes: number[] = [0];
+    @State private managingCollection: boolean = false;
     @State private collectionViewIndexes: number[] = [0];
     @State private appsSearchCloseVersion: number = 0;
-    @State private sStationCommand: number = S_STATION_COMMAND_NONE;
-    @State private sStationCommandVersion: number = 0;
-    @State private sStationDetailOpen: boolean = false;
     private hasReportedTelemetry: boolean = false;
     private warningHostReady: boolean = false;
     private pageShowToken: number = 0;
@@ -126,7 +113,6 @@ struct Dashboard {
         { text: '开发者', accessibilityText: '收藏的开发者' },
     ]);
     private readonly mainTabs: MainTab[] = [
-        { label: 'S站', icon: $r('sys.symbol.wifi_router') },
         { label: '首页', icon: $r('sys.symbol.house') },
         { label: '收藏', icon: $r('sys.symbol.star') },
         { label: '详情', icon: $r('sys.symbol.square_grid_2x2') },
@@ -199,7 +185,7 @@ struct Dashboard {
     }
 
     private mainTitle(): string {
-        return this.mainTabs[this.selectedIndex]?.label ?? '首页';
+        return this.mainTabs[this.selectedIndex - MAIN_TAB_HOME]?.label ?? '首页';
     }
 
     private vibrate(): void {
@@ -218,34 +204,8 @@ struct Dashboard {
         pushPathSafely(this.pageStack, ROUTE_TUTORIAL);
     }
 
-    private dispatchSStationCommand(command: number): void {
-        this.vibrate();
-        this.sStationCommand = command;
-        this.sStationCommandVersion++;
-        this.updateSStationNode();
-    }
-
-    private sStationNodeParams(): SStationNodeParams {
-        return {
-            command: this.sStationCommand,
-            commandVersion: this.sStationCommandVersion,
-            active: this.applicationActive && this.mainVisible && this.selectedIndex === MAIN_TAB_S_STATION,
-            onDetailOpenChanged: (open: boolean): void => {
-                this.sStationDetailOpen = open;
-            },
-        };
-    }
-
-    private updateSStationNode(): void {
-        this.sStationNodeController?.update(this.sStationNodeParams());
-    }
-
     private handleTabBarClick(index: number): void {
         if (index !== this.selectedIndex) {
-            return;
-        }
-        if (index === MAIN_TAB_S_STATION) {
-            this.dispatchSStationCommand(S_STATION_COMMAND_HOME);
             return;
         }
         this.vibrate();
@@ -254,26 +214,6 @@ struct Dashboard {
     }
 
     private titleMenuItems(): MainTitleMenuItem[] {
-        if (this.selectedIndex === MAIN_TAB_S_STATION) {
-            return [
-                {
-                    content: {
-                        label: '分享当前S站页面',
-                        icon: $r('sys.symbol.share'),
-                        isEnabled: true,
-                        action: (): void => this.dispatchSStationCommand(S_STATION_COMMAND_SHARE),
-                    },
-                },
-                {
-                    content: {
-                        label: 'S站回到顶部',
-                        icon: $r('sys.symbol.arrowshape_up_to_line'),
-                        isEnabled: true,
-                        action: (): void => this.dispatchSStationCommand(S_STATION_COMMAND_SCROLL_TOP),
-                    },
-                },
-            ];
-        }
         if (this.selectedIndex === MAIN_TAB_HOME) {
             return [
                 { content: {
@@ -289,15 +229,6 @@ struct Dashboard {
                     },
                 },
             ];
-        }
-        if (this.selectedIndex === MAIN_TAB_COLLECTION) {
-            return [{ content: {
-                label: '管理收藏', icon: $r('sys.symbol.slider_horizontal_2_square'), isEnabled: true,
-                action: (): void => {
-                    this.vibrate();
-                    pushPathSafely(this.pageStack, ROUTE_COLLECTION_MANAGEMENT, this.collectionViewIndexes[0] ?? 0);
-                },
-            } }];
         }
         if (this.selectedIndex === MAIN_TAB_APPS) {
             return [{
@@ -321,9 +252,8 @@ struct Dashboard {
     }
 
     private async handlePageShow(pageShowToken: number): Promise<void> {
-        this.selectedIndex = Math.max(MAIN_TAB_S_STATION, Math.min(MAIN_TAB_MY,
+        this.selectedIndex = Math.max(MAIN_TAB_HOME, Math.min(MAIN_TAB_MY,
             consumeMainTab(this.selectedIndex)));
-        this.updateSStationNode();
         // consumeMainTab 用于读取 Ability/接续指定页；立即写回，供各标签页恢复滚动位置。
         setMainTab(this.selectedIndex);
         this.searchRequestVersion++;
@@ -375,9 +305,7 @@ struct Dashboard {
 
     aboutToDisappear(): void {
         this.pageShowToken++;
-        this.stationPreload?.cancel(); this.telemetryTask?.cancel();
-        this.sStationNodeController?.dispose(); this.sStationNodeController = undefined;
-        this.stationInitialized = false;
+        this.telemetryTask?.cancel();
         if (this.detailRestoreTimer >= 0) {
             clearTimeout(this.detailRestoreTimer);
             this.detailRestoreTimer = -1;
@@ -385,29 +313,12 @@ struct Dashboard {
     }
 
     private onApplicationActivityChanged(): void {
-        this.updateSStationNode();
-        if (this.applicationActive && this.mainVisible) this.scheduleStationPreload();
-        else { this.stationPreload?.cancel(); this.telemetryTask?.cancel(); }
-    }
-
-    private initializeStation(): void {
-        if (this.stationInitialized) return;
-        this.sStationNodeController = new SStationPreloadNodeController();
-        this.sStationNodeController.initialize(this.getUIContext(), this.sStationNodeParams());
-        this.stationInitialized = true;
+        if (!this.applicationActive) this.telemetryTask?.cancel();
     }
 
     aboutToAppear(): void {
-        this.selectedIndex = getContinuationState().mainTab;
+        this.selectedIndex = Math.max(MAIN_TAB_HOME, Math.min(MAIN_TAB_MY, getContinuationState().mainTab));
         this.mainVisible = !(peekDetailTarget().appId || peekDetailTarget().packageName);
-        if (this.selectedIndex === MAIN_TAB_S_STATION && this.mainVisible) this.initializeStation();
-    }
-
-    private scheduleStationPreload(): void {
-        this.stationPreload?.cancel();
-        this.stationPreload = new IdleTask(this.getUIContext(), (): void => {
-            if (this.applicationActive && this.mainVisible) this.initializeStation();
-        }, 2500);
     }
 
     onBackPress(): boolean {
@@ -416,16 +327,14 @@ struct Dashboard {
             this.preventWarningDismiss();
             return true;
         }
+        if (this.selectedIndex === MAIN_TAB_COLLECTION && this.managingCollection) {
+            vibration.backVibration();
+            this.managingCollection = false;
+            return true;
+        }
         if (this.appsSearchOpen) {
             vibration.backVibration();
             this.appsSearchCloseVersion++;
-            return true;
-        }
-        if (this.selectedIndex === MAIN_TAB_S_STATION && this.sStationDetailOpen) {
-            vibration.backVibration();
-            this.sStationCommand = S_STATION_COMMAND_BACK;
-            this.sStationCommandVersion++;
-            this.updateSStationNode();
             return true;
         }
         return false;
@@ -439,8 +348,6 @@ struct Dashboard {
             AppCollectionPage({ target: param as AppCollectionTarget })
         } else if (name === ROUTE_TOPICS) {
             TopicsPage({ target: param as TopicTarget })
-        } else if (name === ROUTE_COLLECTION_MANAGEMENT) {
-            CollectionManagementPage({ initialIndex: param as number })
         } else if (name === ROUTE_APP_DETAIL) {
             AppDetailPage({ routeTarget: param as AppRouteTarget })
         } else if (name === ROUTE_WEB_PAGE) {
@@ -466,20 +373,6 @@ struct Dashboard {
     @Builder
     private mainTabContents(): void {
         TabContent() {
-            if (this.stationInitialized) {
-                NodeContainer(this.sStationNodeController!).width('100%').height('100%')
-            } else {
-                Column().width('100%').height('100%').backgroundColor($r('app.color.s_station_placeholder'))
-            }
-        }
-        .tabBar(this.mainTabStyle(this.mainTabs[0]))
-        .opacity(this.selectedIndex === MAIN_TAB_S_STATION ? 1 : 0.92)
-        .scale({ x: this.selectedIndex === MAIN_TAB_S_STATION ? 1 : 0.985,
-            y: this.selectedIndex === MAIN_TAB_S_STATION ? 1 : 0.985 })
-        .animation({ curve: curves.springMotion(0.62, 0.88), duration: 260 })
-        .accessibilityText('S站标签页')
-
-        TabContent() {
             HomePage({
                 refreshVersion: this.homeRefreshVersion,
                 active: this.applicationActive && this.mainVisible && this.selectedIndex === MAIN_TAB_HOME,
@@ -487,17 +380,18 @@ struct Dashboard {
                 onOpenAppDetail: (target: AppRouteTarget): void => this.openAppDetail(target),
             })
         }
-        .tabBar(this.mainTabStyle(this.mainTabs[1]))
+        .tabBar(this.mainTabStyle(this.mainTabs[0]))
         .accessibilityText('首页标签页')
 
         TabContent() {
             CollectionPage({
                 selectedIndexes: $collectionViewIndexes,
+                managing: $managingCollection,
                 active: this.applicationActive && this.mainVisible && this.selectedIndex === MAIN_TAB_COLLECTION,
                 scrollToTopVersion: this.mainActionIndex === MAIN_TAB_COLLECTION ? this.mainActionVersion : 0,
             })
         }
-        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_COLLECTION]))
+        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_COLLECTION - MAIN_TAB_HOME]))
         .accessibilityText('收藏标签页')
 
         TabContent() {
@@ -514,7 +408,7 @@ struct Dashboard {
                 onOpenAppDetail: (target: AppRouteTarget): void => this.openAppDetail(target),
             })
         }
-        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_APPS]))
+        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_APPS - MAIN_TAB_HOME]))
         .accessibilityText('详情标签页')
 
         TabContent() {
@@ -527,14 +421,13 @@ struct Dashboard {
                 },
             })
         }
-        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_MY]))
+        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_MY - MAIN_TAB_HOME]))
         .accessibilityText('我的标签页')
     }
 
-    private onMainTabChanged(index: number): void {
+    private onMainTabChanged(tabIndex: number): void {
+        const index = tabIndex + MAIN_TAB_HOME;
         this.selectedIndex = index;
-        if (index === MAIN_TAB_S_STATION) this.initializeStation();
-        this.updateSStationNode();
         setMainTab(index);
         const continuation = getContinuationState();
         if (continuation.routeName !== CONTINUATION_ROUTE_DETAIL) {
@@ -549,13 +442,13 @@ struct Dashboard {
     private mainTabsView(): void {
         // distributionOSApiVersion 6.1.0 对应 HarmonyOS API 23。
         if (deviceInfo.distributionOSApiVersion >= 60100) {
-            HdsTabs({ controller: this.tabsController, index: this.selectedIndex }) {
+            HdsTabs({ controller: this.tabsController, index: this.selectedIndex - MAIN_TAB_HOME }) {
                 this.mainTabContents()
             }
             .barPosition(BarPosition.End)
-            .barWidth(320)
+            .barWidth(280)
             // API 23+ 缓存最近切换页面，并使用系统浮动材质底栏。
-            .cachedMaxCount(5, TabsCacheMode.CACHE_LATEST_SWITCHED)
+            .cachedMaxCount(4, TabsCacheMode.CACHE_LATEST_SWITCHED)
             .scrollable(false)
             .vertical(false)
             .barOverlap(true)
@@ -569,24 +462,24 @@ struct Dashboard {
                     materialLevel: this.immersiveMaterialLevel,
                 },
             })
-            .onTabBarClick((index: number) => this.handleTabBarClick(index))
+            .onTabBarClick((index: number) => this.handleTabBarClick(index + MAIN_TAB_HOME))
             .onChange((index: number) => this.onMainTabChanged(index))
-            .accessibilityText('主界面五个标签页，依次为S站、首页、收藏、详情和我的')
+            .accessibilityText('主界面四个标签页，依次为首页、收藏、详情和我的')
         } else {
-            HdsTabs({ controller: this.tabsController, index: this.selectedIndex }) {
+            HdsTabs({ controller: this.tabsController, index: this.selectedIndex - MAIN_TAB_HOME }) {
                 this.mainTabContents()
             }
             .barPosition(BarPosition.End)
-            .barWidth(320)
+            .barWidth(280)
             .scrollable(false)
             .vertical(false)
             .barOverlap(true)
             .blurStrategy(BlurStrategy.ENABLE)
             .barBackgroundColor($r('app.color.v3_surface'))
             .barBackgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-            .onTabBarClick((index: number) => this.handleTabBarClick(index))
+            .onTabBarClick((index: number) => this.handleTabBarClick(index + MAIN_TAB_HOME))
             .onChange((index: number) => this.onMainTabChanged(index))
-            .accessibilityText('主界面五个标签页，依次为S站、首页、收藏、详情和我的')
+            .accessibilityText('主界面四个标签页，依次为首页、收藏、详情和我的')
         }
     }
 
@@ -601,7 +494,6 @@ struct Dashboard {
             .accessibilityGroup(false).accessibilityLevel('no')
             .accessibilityText('Dashboard应用看板主界面')
             .onAppear((): void => {
-                this.scheduleStationPreload();
                 this.warningHostReady = true;
                 this.checkWarning(this.pageShowToken);
             })
@@ -626,8 +518,6 @@ struct Dashboard {
         .onNavBarStateChange((visible: boolean): void => {
             const pending = peekDetailTarget();
             this.mainVisible = visible && !pending.appId && !pending.packageName;
-            this.updateSStationNode();
-            if (visible) this.scheduleStationPreload();
         })
         .mode(NavigationMode.Stack)
         .customNavContentTransition((_from: NavContentInfo, _to: NavContentInfo,

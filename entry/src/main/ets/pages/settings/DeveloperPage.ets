@@ -15,7 +15,7 @@ import {
 } from '../../config/constants';
 import { curves, LengthMetrics } from '@kit.ArkUI';
 import { pageTransition } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { scrollByAxis } from '../../ui/interaction/scroll';
 import {
   DEVICE_CHIP_TYPE,
@@ -85,7 +85,6 @@ export struct DeveloperPage {
               .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
               .visualEffect(pressVisualEffect(this.pressedField === field.label,
                 hdsEffect.PointLightIlluminatedType.BORDER, 5, 96))
-              .compositingFilter(pressLightFieldFilter(this.pressedField === field.label))
               .onTouch((event: TouchEvent): void => {
                 if (event.type === TouchType.Down) this.pressedField = field.label;
                 else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressedField = '';

@@ -16,6 +16,8 @@ export struct MarketPageFrame {
     @Prop title: string = '';
     @Prop subtitle: string = '';
     @Prop busy: boolean = false;
+    @State private refreshing: boolean = false;
+    onRefresh?: () => Promise<void>;
     menuProvider: (busy: boolean) => HdsNavigationMenuItemOptions[] =
         (_busy: boolean): HdsNavigationMenuItemOptions[] => [];
     @Prop @Watch('resetScroll') resetKey: string = '';
@@ -27,20 +29,36 @@ export struct MarketPageFrame {
         try { this.scroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
         catch (_) { /* 首次布局前没有可滚动内容。 */ }
     }
+    @Builder
+    private pageScroll(): void {
+        Scroll(this.scroller) {
+            Column({ space: 14 }) {
+                Blank().height(100)
+                DiscoveryEnter({ speed: 2, content: (): void => { this.content(); } })
+                Blank().height(40)
+            }
+            .width('100%').constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
+            .padding({ left: 14, right: 14 })
+        }
+        .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Auto)
+        .backgroundColor($r('app.color.background'))
+        .onAxisEvent((event: AxisEvent): void => scrollByAxis(this.scroller, event))
+    }
+
+    private async refresh(): Promise<void> {
+        this.refreshing = true;
+        try { await this.onRefresh?.(); }
+        finally { this.refreshing = false; }
+    }
+
     build() {
         HdsNavDestination() {
-            Scroll(this.scroller) {
-                Column({ space: 14 }) {
-                    Blank().height(100)
-                    DiscoveryEnter({ speed: 2, content: (): void => { this.content(); } })
-                    Blank().height(40)
-                }
-                .width('100%').constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
-                .padding({ left: 14, right: 14 })
+            if (this.onRefresh) {
+                Refresh({ refreshing: $$this.refreshing }) { this.pageScroll() }
+                    .onRefreshing((): void => { this.refresh(); })
+            } else {
+                this.pageScroll()
             }
-            .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Auto)
-            .backgroundColor($r('app.color.background'))
-            .onAxisEvent((event: AxisEvent): void => scrollByAxis(this.scroller, event))
         }
         .onShown((): void => {
             setContinuationView(getContinuationState().mainTab, 0);
@@ -90,7 +108,7 @@ export struct MarketPageFrame {
           content: {
             title: {
               mainTitle: this.title,
-              subTitle: this.subtitle,
+              subTitle: this.subtitle || undefined,
               mainTitleSize: SUPPORTS_HARMONY_API_23 ? HDS_TITLE_SIZE_SMALL : undefined,
             },
             menu: { value: this.menuProvider(this.busy) },

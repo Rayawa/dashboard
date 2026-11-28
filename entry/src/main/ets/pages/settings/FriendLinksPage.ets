@@ -1,3 +1,4 @@
+import { showAppEntryActions } from '../../ui/interaction/AppEntryActions';
 import {
   hdsEffect,
   HdsListItemCard,
@@ -43,7 +44,7 @@ import { common, Want } from '@kit.AbilityKit';
 import { popPathSafely, pushPathSafely } from '../../ui/navigation/safeNavigation';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { cancelStaggerEnterAnimation, pageTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { WebPageParams } from '../web/WebPage';
 import { AppRouteTarget } from '../../models/types';
 import { scrollByAxis } from '../../ui/interaction/scroll';
@@ -165,56 +166,63 @@ struct FriendLinksPage {
   }
 
   @Builder linkListItem(site: LinkConfig) {
-    HdsListItemCard({
-      prefixItem: site.roundedIcon ? new PrefixCustomBuilder(() => {
-        this.roundedPrefixIcon(site.icon)
-      }) : new PrefixIcon({
-        iconSize: IconSize.SYSTEM_ICON,
-        iconValue: { image: site.icon },
-      }),
-      textItem: {
-        primaryText: {
-          text: site.title,
-          modifier: new TextModifier()
-            .fontSize(16)
-            .fontColor($r('app.color.v3_text_primary')),
+    Column() {
+      HdsListItemCard({
+        prefixItem: site.roundedIcon ? new PrefixCustomBuilder(() => {
+          this.roundedPrefixIcon(site.icon)
+        }) : new PrefixIcon({
+          iconSize: IconSize.SYSTEM_ICON,
+          iconValue: { image: site.icon },
+        }),
+        textItem: {
+          primaryText: {
+            text: site.title,
+            modifier: new TextModifier()
+              .fontSize(16)
+              .fontColor($r('app.color.v3_text_primary')),
+          },
         },
-      },
-      suffixItem: site.opensExternal ? new SuffixCustomBuilder(() => {
-        this.externalSuffix()
-      }) : new SuffixCustomBuilder(() => {
-        this.rightSuffix()
-      }),
-      onClick: () => {
-        if (site.detailPackageName) {
+        suffixItem: site.opensExternal ? new SuffixCustomBuilder(() => {
+          this.externalSuffix()
+        }) : new SuffixCustomBuilder(() => {
+          this.rightSuffix()
+        }),
+        onClick: () => {
+          if (site.detailPackageName) {
+            if (this.vibrationLevel > 0) vibration.dotVibration();
+            const target: AppRouteTarget = { packageName: site.detailPackageName };
+            pushPathSafely(this.pageStack, ROUTE_APP_DETAIL, target, 'pages/more/FriendLinksPage');
+            return;
+          }
+          if (site.opensExternal) {
+            this.openExternal(site);
+            return;
+          }
           if (this.vibrationLevel > 0) vibration.dotVibration();
-          const target: AppRouteTarget = { packageName: site.detailPackageName };
-          pushPathSafely(this.pageStack, ROUTE_APP_DETAIL, target, 'pages/more/FriendLinksPage');
-          return;
-        }
-        if (site.opensExternal) {
-          this.openExternal(site);
-          return;
-        }
-        if (this.vibrationLevel > 0) vibration.dotVibration();
-        const params: WebPageParams = {
-          url: site.url,
-          title: site.title,
-          contentInsetTop: WEB_PAGE_FRIEND_LINK_TOP_INSET,
-        };
-        pushPathSafely(this.pageStack, ROUTE_WEB_PAGE, params, 'pages/more/FriendLinksPage');
-      },
-      cardHeight: 54,
-      cardBackgroundColor: $r('app.color.v3_surface'),
-      cardBorderRadius: 0,
-      hoverBorderRadius: 12,
-      cardPrefixMargin: LIST_ITEM_PREFIX_MARGIN,
-      cardSuffixMargin: LIST_ITEM_SUFFIX_MARGIN,
-      accessibilityOptions: {
-        accessibilityText: site.detailPackageName ? `查看${site.title}应用详情` :
-          (site.opensExternal ? `直接打开外部链接${site.title}` : `预览${site.title}`),
-      },
-    })
+          const params: WebPageParams = {
+            url: site.url,
+            title: site.title,
+            contentInsetTop: WEB_PAGE_FRIEND_LINK_TOP_INSET,
+          };
+          pushPathSafely(this.pageStack, ROUTE_WEB_PAGE, params, 'pages/more/FriendLinksPage');
+        },
+        cardHeight: 54,
+        cardBackgroundColor: $r('app.color.v3_surface'),
+        cardBorderRadius: 0,
+        hoverBorderRadius: 12,
+        cardPrefixMargin: LIST_ITEM_PREFIX_MARGIN,
+        cardSuffixMargin: LIST_ITEM_SUFFIX_MARGIN,
+        accessibilityOptions: {
+          accessibilityText: site.detailPackageName ? `查看${site.title}应用详情` :
+            (site.opensExternal ? `直接打开外部链接${site.title}` : `预览${site.title}`),
+        },
+      })
+    }
+    .width('100%')
+    .gesture(site.detailPackageName ? LongPressGesture().onAction((): void => {
+      showAppEntryActions(this.getUIContext(), { appId: '', packageName: site.detailPackageName || '',
+        name: site.title, iconUrl: '' });
+    }) : undefined)
   }
 
   @Builder
@@ -286,7 +294,6 @@ struct FriendLinksPage {
           .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
           .visualEffect(pressVisualEffect(
             this.warningPressed, hdsEffect.PointLightIlluminatedType.BORDER))
-          .compositingFilter(pressLightFieldFilter(this.warningPressed))
           .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) this.warningPressed = true;
             else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.warningPressed = false;
