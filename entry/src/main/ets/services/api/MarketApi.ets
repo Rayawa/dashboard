@@ -31,6 +31,7 @@ import type {
     AppDetailPayload,
     AppMetric,
     AppRatingHistory,
+    RatingRankingApp,
     BaseAPIResponse,
     DailyMaxDownloadApp,
     DeveloperRankingEntry,
@@ -40,8 +41,12 @@ import type {
     MarketInfo,
     PageInfo,
     RatingDistribution,
+    SearchCondition,
     SearchExpression,
     SubmitAppBody,
+    SubmitTopicBody,
+    SubmitTopicPayload,
+    CommentInfo,
 } from '../../models/types';
 
 type SdkDistribution = number[][];
@@ -63,7 +68,7 @@ export function fetchAppsPage(
 
 export function fetchAppsQuery(
     options: AdvancedAppsQuery,
-    expression: SearchExpression | CollectionSearchExpression,
+    expression: SearchCondition | SearchExpression | CollectionSearchExpression,
     scope?: RequestScope,
 ): Promise<ApiDataResult<BaseAPIResponse<PageInfo<MarketApp>>>> {
     return requestJson<BaseAPIResponse<PageInfo<MarketApp>>>(
@@ -78,7 +83,7 @@ export function fetchAppsQuery(
 
 export function fetchDownloadGrowth(
     options: DownloadGrowthQuery = {},
-    expression?: SearchExpression,
+    expression?: SearchCondition | SearchExpression | CollectionSearchExpression,
     scope?: RequestScope,
 ): Promise<ApiDataResult<BaseAPIResponse<DownloadGrowthApp[]>>> {
     return requestJson<BaseAPIResponse<DownloadGrowthApp[]>>(
@@ -97,6 +102,14 @@ export function fetchDailyMaxDownloads(
     return requestJson<BaseAPIResponse<DailyMaxDownloadApp[]>>(
         'rankings/max_download', CACHE_TTL_HOME_MS, force, http.RequestMethod.GET, undefined, undefined, scope,
     );
+}
+
+export function fetchRatingRanking(
+    limit: number = 10, page: number = 1, force: boolean = false, scope?: RequestScope,
+): Promise<ApiDataResult<BaseAPIResponse<RatingRankingApp[]>>> {
+    const path = `rankings/ratings?limit=${Math.max(1, Math.floor(limit))}&page=${Math.max(1, Math.floor(page))}`;
+    return requestJson<BaseAPIResponse<RatingRankingApp[]>>(path, CACHE_TTL_HOME_MS, force,
+        http.RequestMethod.GET, undefined, undefined, scope);
 }
 
 export async function fetchDeveloperRanking(
@@ -167,12 +180,16 @@ export function fetchAppByPackage(packageName: string, force: boolean = false, s
     ).then(rememberDetailIdentity);
 }
 
-export function fetchRatingDistribution(force: boolean = false, scope?: RequestScope): Promise<ApiDataResult<BaseAPIResponse<RatingDistribution>>> {
-    return requestJson<BaseAPIResponse<RatingDistribution>>('charts/rating', CACHE_TTL_CHART_MS, force, http.RequestMethod.GET, undefined, undefined, scope);
+export function fetchRatingDistribution(force: boolean = false, scope?: RequestScope,
+    expression?: SearchCondition | SearchExpression | CollectionSearchExpression): Promise<ApiDataResult<BaseAPIResponse<RatingDistribution>>> {
+    return requestJson<BaseAPIResponse<RatingDistribution>>('charts/rating', CACHE_TTL_CHART_MS, force,
+        expression ? http.RequestMethod.POST : http.RequestMethod.GET, expression, undefined, scope);
 }
 
-export function fetchSdkDistribution(kind: 'min_sdk' | 'target_sdk', force: boolean = false, scope?: RequestScope): Promise<ApiDataResult<BaseAPIResponse<SdkDistribution>>> {
-    return requestJson<BaseAPIResponse<SdkDistribution>>(`charts/${kind}`, CACHE_TTL_CHART_MS, force, http.RequestMethod.GET, undefined, undefined, scope);
+export function fetchSdkDistribution(kind: 'min_sdk' | 'target_sdk', force: boolean = false, scope?: RequestScope,
+    expression?: SearchCondition | SearchExpression | CollectionSearchExpression): Promise<ApiDataResult<BaseAPIResponse<SdkDistribution>>> {
+    return requestJson<BaseAPIResponse<SdkDistribution>>(`charts/${kind}`, CACHE_TTL_CHART_MS, force,
+        expression ? http.RequestMethod.POST : http.RequestMethod.GET, expression, undefined, scope);
 }
 
 export function fetchApiHistory(force: boolean = false, scope?: RequestScope): Promise<ApiDataResult<BaseAPIResponse<ApiHistory>>> {
@@ -205,6 +222,13 @@ export async function submitApp(data: SubmitAppBody): Promise<BaseAPIResponse<Ap
         },
     };
     return postNoCache<BaseAPIResponse<AppDetailPayload>>('submit', body);
+}
+
+export function submitTopic(substanceId: string, comment?: CommentInfo): Promise<BaseAPIResponse<SubmitTopicPayload>> {
+    const body: SubmitTopicBody = {
+        comment: { user: comment?.user, platform: SUBMIT_PLATFORM },
+    };
+    return postNoCache<BaseAPIResponse<SubmitTopicPayload>>(`submit_substance/${encodeURIComponent(substanceId)}`, body);
 }
 
 export function fetchCategoryGrowth(options: CategoryGrowthQuery, scope?: RequestScope): Promise<ApiDataResult<BaseAPIResponse<CategoryGrowth[]>>> {

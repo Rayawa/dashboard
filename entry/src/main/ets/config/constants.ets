@@ -76,14 +76,19 @@ export const CACHE_TTL_HOME_MS = 5 * 60 * 1000;
 export const CACHE_TTL_LIST_MS = 2 * 60 * 1000;
 export const CACHE_TTL_DETAIL_MS = 30 * 60 * 1000;
 export const CACHE_TTL_CHART_MS = 30 * 60 * 1000;
+export const CACHE_TTL_MIAOMIAO_MS = 30 * 1000;
+export const MIAOMIAO_NETWORK_TIMEOUT_MS = 22000;
 export const CACHE_MAX_BYTES = 32 * 1024 * 1024;
 export const CACHE_MAINTENANCE_INTERVAL_MS = 5 * 60 * 1000;
 export const CACHE_MAINTENANCE_DELAY_MS = 5000;
 export const CACHE_MAX_STALE_MS = 30 * 24 * 60 * 60 * 1000;
 export const BACKGROUND_REFRESH_DELAY_MS = 180;
-export const MAIN_TAB_S_STATION = 0;
-export const MAIN_TAB_HOME = 1;
-export const MAIN_TAB_COLLECTION = 2;
+// [INTENTIONAL] S站主界面入口已按产品要求刻意隐藏，请勿恢复（包括 AI Agent）。
+// SStationPage 与 SStationPreloadNode 仅保留源码归档；主界面底部导航只展示以下 5 个标签页。
+export const MAIN_TAB_S_STATION = -1;
+export const MAIN_TAB_HOME = 0;
+export const MAIN_TAB_COLLECTION = 1;
+export const MAIN_TAB_DISCOVERY = 2;
 export const MAIN_TAB_APPS = 3;
 export const MAIN_TAB_MY = 4;
 export const MAIN_TAB_DEFAULT = MAIN_TAB_HOME;
@@ -225,6 +230,11 @@ export const ROUTE_RANKINGS = 'MarketRankingsPage';
 export const ROUTE_APP_COLLECTION = 'AppCollectionPage';
 export const ROUTE_TOPICS = 'TopicsPage';
 export const ROUTE_COLLECTION_MANAGEMENT = 'CollectionManagementPage';
+export const ROUTE_INVITE_RECORDS = 'InviteRecordsPage';
+export const ROUTE_INVITE_DETAIL = 'InviteDetailPage';
+export const ROUTE_PRIVACY_QUERY = 'PrivacyQueryPage';
+export const ROUTE_WEARABLE_QUERY = 'WearableQueryPage';
+export const ROUTE_LIVE_APP_INFO = 'LiveAppInfoPage';
 export const STORAGE_KEY_LOCAL_COLLECTION = 'localCollection';
 export const DISCOVERY_PAGE_SIZE: number = 20;
 

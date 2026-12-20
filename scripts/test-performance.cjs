@@ -301,6 +301,91 @@ test('atomic cache reads remain independent of writes and clearing invalidates o
   }
 });
 
+test('cache size calculation skips failing entries, deduplicates contexts, and honors forceRefresh', async () => {
+  const fsp = fs.promises;
+  const rootDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dashboard-cache-size-'));
+  const abilityDir = path.join(rootDir, 'ability-cache');
+  const appDir = path.join(rootDir, 'app-cache');
+  const nestedDir = path.join(appDir, 'nested');
+  await fsp.mkdir(abilityDir, { recursive: true });
+  await fsp.mkdir(nestedDir, { recursive: true });
+  await fsp.writeFile(path.join(abilityDir, 'a.bin'), Buffer.alloc(100));
+  await fsp.writeFile(path.join(appDir, 'b.bin'), Buffer.alloc(200));
+  await fsp.writeFile(path.join(nestedDir, 'c.bin'), Buffer.alloc(50));
+  const failPath = path.join(abilityDir, 'vanishing.tmp');
+  await fsp.writeFile(failPath, Buffer.alloc(999));
+  let failStat = true;
+
+  const fileIo = {
+    OpenMode: { CREATE: 1, WRITE_ONLY: 2, TRUNC: 4 },
+    access: async file => { try { await fsp.access(file); return true; } catch { return false; } },
+    mkdir: file => fsp.mkdir(file),
+    readText: file => fsp.readFile(file, 'utf8'),
+    listFile: file => fsp.readdir(file),
+    unlink: file => fsp.unlink(file),
+    rmdir: file => fsp.rmdir(file),
+    stat: async file => {
+      if (failStat && file === failPath) throw Error('ENOENT');
+      const stat = await fsp.stat(file);
+      return { size: stat.size, mtime: stat.mtimeMs / 1000, isFile: () => stat.isFile(), isDirectory: () => stat.isDirectory() };
+    },
+    open: async () => { throw Error('unexpected open'); },
+    write: async () => { throw Error('unexpected write'); },
+    close: async () => { throw Error('unexpected close'); },
+    rename: (a, b) => fsp.rename(a, b),
+  };
+  const constants = { CACHE_DIRECTORY_NAME: 'api', CACHE_MAX_STALE_MS: 30 * 86400000,
+    CACHE_MAX_BYTES: 32 * 1024 * 1024, CACHE_MAINTENANCE_INTERVAL_MS: 300000, CACHE_MAINTENANCE_DELAY_MS: 60000 };
+  const cache = compile(fs.readFileSync(path.join(etsRoot, 'services/cache/CacheService.ets'), 'utf8'), { require: name => {
+    if (name === '@kit.CoreFileKit') return { fileIo };
+    if (name === '@kit.ArkTS') return { util: { TextEncoder: class { encodeInto(text) { return new TextEncoder().encode(text); } } } };
+    if (name === '@kit.ArkWeb') return { webview: { WebStorage: { deleteAllData() {} }, WebCookieManager: { clearAllCookiesSync() {} } } };
+    if (name.endsWith('/constants')) return constants;
+    if (name.endsWith('/CachePolicy')) return load(path.join(etsRoot, 'services/cache/CachePolicy.ets'));
+    throw Error(`Unexpected cache import: ${name}`);
+  } });
+  try {
+    const ctx = { cacheDir: abilityDir, getApplicationContext: () => ({ cacheDir: appDir }) };
+    assert.equal(await cache.getCacheSizeBytes(ctx), 350);
+    const nestedCtx = { cacheDir: nestedDir + '/', getApplicationContext: () => ({ cacheDir: appDir }) };
+    assert.equal(await cache.getCacheSizeBytes(nestedCtx, true), 250);
+    await fsp.writeFile(path.join(appDir, 'd.bin'), Buffer.alloc(25));
+    assert.equal(await cache.getCacheSizeBytes(nestedCtx), 250);
+    assert.equal(await cache.getCacheSizeBytes(nestedCtx, true), 275);
+    failStat = false;
+    await cache.clearCompleteCache(ctx);
+    assert.equal(await cache.getCacheSizeBytes(ctx), 0);
+  } finally {
+    await fsp.rm(rootDir, { recursive: true, force: true });
+  }
+});
+
+test('storage size formatting uses readable units while raw bytes stay exact', () => {
+  const fmt = load(path.join(etsRoot, 'utils/format/format.ets'));
+  assert.equal(fmt.formatBytes(1048576), '1048576 B');
+  assert.equal(fmt.formatStorageSize(0), '0 B');
+  assert.equal(fmt.formatStorageSize(512), '512 B');
+  assert.equal(fmt.formatStorageSize(1536), '1.5 KB');
+  assert.equal(fmt.formatStorageSize(1048576), '1.0 MB');
+  assert.equal(fmt.formatStorageSize(1073741824), '1.00 GB');
+  assert.equal(fmt.formatStorageSize(undefined), '-');
+  assert.equal(fmt.formatStorageSize(-1), '-');
+  assert.equal(fmt.formatStorageSize(Number.NaN), '-');
+});
+
+test('main dashboard keeps S station entry hidden with explicit marker', () => {
+  const constantsSource = fs.readFileSync(path.join(etsRoot, 'config/constants.ets'), 'utf8');
+  assert.match(constantsSource, /export const MAIN_TAB_S_STATION\s*=\s*-1;/);
+  assert.match(constantsSource, /export const MAIN_TAB_HOME\s*=\s*0;/);
+  assert.match(constantsSource, /export const MAIN_TAB_DEFAULT\s*=\s*MAIN_TAB_HOME;/);
+  const dashboardSource = fs.readFileSync(path.join(etsRoot, 'pages/Dashboard.ets'), 'utf8');
+  assert.match(dashboardSource, /\[INTENTIONAL\]/);
+  const dashboardCode = dashboardSource.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+  assert.ok(!dashboardCode.includes("label: 'S站'"));
+  assert.ok(!dashboardCode.includes('SStationPreloadNode'));
+  assert.ok(!dashboardCode.includes('MAIN_TAB_S_STATION'));
+});
+
 const { FrameScheduler } = compile(fs.readFileSync(path.join(etsRoot, 'utils/runtime/FrameScheduler.ets'), 'utf8'), {
   require: () => ({ FrameCallback: class {} }),
 });

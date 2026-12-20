@@ -6,7 +6,7 @@ import {
 } from '../../services/storage/storage';
 import { isHdrLightFieldSupported } from '../../ui/theme/visualEffects';
 import { clearCompleteCache, getCacheSizeBytes } from '../../services/cache/CacheService';
-import { formatBytes } from '../../utils/format/format';
+import { formatStorageSize } from '../../utils/format/format';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { SUPPORTS_HARMONY_API_23 } from '../../config/platformCompatibility';
 import {
@@ -83,8 +83,8 @@ export struct SettingsPanel {
     private async refreshCacheSize(token: number): Promise<void> {
         try {
             const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-            const size = await getCacheSizeBytes(context);
-            if (this.alive && this.active && token === this.cacheSizeToken) this.cacheSize = formatBytes(size);
+            const size = await getCacheSizeBytes(context, true);
+            if (this.alive && this.active && token === this.cacheSizeToken) this.cacheSize = formatStorageSize(size);
         } catch (error) {
             console.warn('[Dashboard][component/SettingsPanel][WARN]', `缓存容量读取失败: ${JSON.stringify(error)}`);
         }
@@ -112,7 +112,7 @@ export struct SettingsPanel {
 
         try {
             uiContent.showAlertDialog({
-                message: '将清除 API 离线缓存、S站网页存储与 Cookie。用户名和设置会保留。',
+                message: '将清除 API 离线缓存、网页存储与 Cookie。用户名和设置会保留。',
                 primaryButton: {
                     value: '取消',
                     action: () => {

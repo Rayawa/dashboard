@@ -11,7 +11,7 @@ import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
 import { VersionTimeline } from '../../components/detail/VersionTimeline';
 import { sortAppMetrics, versionChanges } from '../../domain/discovery/DiscoveryQuery';
 import { getLocalCollection, saveCollectedApp } from '../../services/storage/storage';
-import { openAppCollection } from '../../ui/navigation/discoveryNavigation';
+import { openAppCollection, openLiveAppInfo, openPrivacyQuery } from '../../ui/navigation/discoveryNavigation';
 import type { VersionChange, SavedApp } from '../../models/types';
 import { common, Want } from '@kit.AbilityKit';
 import { LengthMetrics, PromptAction } from '@kit.ArkUI';
@@ -535,6 +535,60 @@ export struct AppDetailPage {
                         this.openExternal(this.app!.privacy_url!, '无法打开应用隐私政策');
                     })
                     .accessibilityText(`打开${this.app?.name || '此应用'}隐私政策`)
+            }
+            if (this.app?.app_id || this.app?.pkg_name) {
+                Button('隐私权限', { stateEffect: false })
+                    .margin(4)
+                    .fontColor($r('app.color.diff_content'))
+                    .backgroundColor($r('app.color.v3_surface_alt'))
+                    .scale({
+                        x: this.pressedAction === 'miaomiao-privacy' ? 0.97 : 1,
+                        y: this.pressedAction === 'miaomiao-privacy' ? 0.97 : 1,
+                    })
+                    .animation({ duration: 120, curve: Curve.EaseOut })
+                    .visualEffect(pressVisualEffect(this.pressedAction === 'miaomiao-privacy',
+                        hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(this.pressedAction === 'miaomiao-privacy'))
+                    .onTouch((event: TouchEvent): void => {
+                        if (event.type === TouchType.Down) this.pressedAction = 'miaomiao-privacy';
+                        else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+                            this.pressedAction = '';
+                        }
+                    })
+                    .onClick(() => {
+                        this.vibrate();
+                        openPrivacyQuery(this.pageStack, {
+                            initialInput: this.app?.app_id || this.app?.pkg_name || '',
+                            autoRun: true,
+                        });
+                    })
+                    .accessibilityText('查询此应用的隐私简介和权限列表')
+                Button('实时元数据', { stateEffect: false })
+                    .margin(4)
+                    .fontColor($r('app.color.diff_content'))
+                    .backgroundColor($r('app.color.v3_surface_alt'))
+                    .scale({
+                        x: this.pressedAction === 'miaomiao-info' ? 0.97 : 1,
+                        y: this.pressedAction === 'miaomiao-info' ? 0.97 : 1,
+                    })
+                    .animation({ duration: 120, curve: Curve.EaseOut })
+                    .visualEffect(pressVisualEffect(this.pressedAction === 'miaomiao-info',
+                        hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(this.pressedAction === 'miaomiao-info'))
+                    .onTouch((event: TouchEvent): void => {
+                        if (event.type === TouchType.Down) this.pressedAction = 'miaomiao-info';
+                        else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+                            this.pressedAction = '';
+                        }
+                    })
+                    .onClick(() => {
+                        this.vibrate();
+                        openLiveAppInfo(this.pageStack, {
+                            initialInput: this.app?.app_id || this.app?.pkg_name || '',
+                            autoRun: true,
+                        });
+                    })
+                    .accessibilityText('查询此应用的实时元数据')
             }
         }
         .width('100%')

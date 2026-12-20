@@ -32,8 +32,7 @@ export struct CollectionList {
                     Row({ space: 8 }) {
                         if (this.managing) { this.selection(developer.developerId, developer.developerName) }
                         AppSummaryRow({ enterSpeed: 2, enterOrder: index, showIcon: false,
-                            name: developer.developerName, subtitle: this.managing ?
-                                (this.selectedIds.includes(developer.developerId) ? '已选择' : '点击选择') : '查看开发者当前收录的应用',
+                            name: developer.developerName, subtitle: '',
                             showArrow: !this.managing, actionLabel: this.managing ? '点击切换选择' : '点击查看',
                             onOpen: (): void => {
                                 if (this.managing) this.onSelect(developer.developerId);
@@ -49,8 +48,7 @@ export struct CollectionList {
                         if (this.managing) { this.selection(app.appId, app.name) }
                         AppSummaryRow({ enterSpeed: 2, enterOrder: index, appId: app.appId,
                             packageName: app.packageName, name: app.name, iconUrl: app.iconUrl,
-                            subtitle: this.managing ? (this.selectedIds.includes(app.appId) ? '已选择' : '点击选择') :
-                                '已收藏 · 点击查看应用详情', showArrow: !this.managing,
+                            subtitle: '', showArrow: !this.managing,
                             actionLabel: this.managing ? '点击切换选择' : '点击查看',
                             onOpen: (): void => {
                                 if (this.managing) this.onSelect(app.appId);

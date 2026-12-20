@@ -20,15 +20,19 @@ const client = new CachedRequest<BaseAPIResponse>(new ApiResponseCache(), validA
 export function requestJson<T>(
     path: string, ttlMs: number, forceNetwork: boolean = false,
     method: http.RequestMethod = http.RequestMethod.GET, body?: object, cacheIdentity?: string, scope?: RequestScope,
+    timeoutMs: number = DEFAULT_NETWORK_TIMEOUT_MS,
 ): Promise<ApiDataResult<T>> {
     const cacheKey = cacheIdentity ?? `${method}:${path}:${body ? JSON.stringify(body) : ''}`;
     return client.request(cacheKey, ttlMs, forceNetwork,
         (cancellation: RequestScope, refresh: boolean): Promise<BaseAPIResponse> =>
-            fetchJson(refresh ? path.replace('use_cache=true', 'use_cache=false') : path, method, body, cancellation),
+            fetchJson(refresh ? path.replace('use_cache=true', 'use_cache=false') : path, method, body, cancellation, timeoutMs),
         path.startsWith('apps/app_id/') || path.startsWith('apps/pkg_name/') || path.startsWith('apps/metrics/') || path.startsWith('rankings/rate_history'), scope) as Promise<ApiDataResult<T>>;
 }
 
-async function fetchJson(path: string, method: http.RequestMethod, body?: object, scope?: RequestScope): Promise<BaseAPIResponse> {
+async function fetchJson(
+    path: string, method: http.RequestMethod, body?: object, scope?: RequestScope,
+    timeoutMs: number = DEFAULT_NETWORK_TIMEOUT_MS,
+): Promise<BaseAPIResponse> {
     let request: http.HttpRequest | undefined = undefined;
     const trace = PerformanceTrace.begin('Dashboard.API.Request');
     let unsubscribe: (() => void) | undefined = undefined;
@@ -42,7 +46,7 @@ async function fetchJson(path: string, method: http.RequestMethod, body?: object
             expectDataType: http.HttpDataType.STRING,
             usingCache: false,
             connectTimeout: DEFAULT_NETWORK_TIMEOUT_MS,
-            readTimeout: DEFAULT_NETWORK_TIMEOUT_MS,
+            readTimeout: timeoutMs,
         };
         if (body) {
             options.extraData = JSON.stringify(body);
@@ -70,7 +74,11 @@ async function fetchJson(path: string, method: http.RequestMethod, body?: object
     }
 }
 
-export async function postNoCache<T>(path: string, body: object): Promise<T> {
+export async function postNoCache<T>(
+    path: string,
+    body: object,
+    timeoutMs: number = DEFAULT_NETWORK_TIMEOUT_MS,
+): Promise<T> {
     let request: http.HttpRequest | undefined = undefined;
     try {
         request = http.createHttp();
@@ -81,7 +89,7 @@ export async function postNoCache<T>(path: string, body: object): Promise<T> {
             expectDataType: http.HttpDataType.STRING,
             usingCache: false,
             connectTimeout: DEFAULT_NETWORK_TIMEOUT_MS,
-            readTimeout: DEFAULT_NETWORK_TIMEOUT_MS,
+            readTimeout: timeoutMs,
         });
         if (response.responseCode < 200 || response.responseCode >= 300) {
             throw new Error(`服务器返回 ${response.responseCode}`);

@@ -9,9 +9,12 @@ import { OVERVIEW_COLLAPSED_SDK_COUNT, MIN_PRESS_FEEDBACK_MS } from '../../confi
 import { hdsEffect } from '@kit.UIDesignKit';
 import { getContinuationState, setContinuationOverviewState } from '../../state/appState';
 import { fetchApiHistory, fetchRatingDistribution, fetchSdkDistribution } from '../../services/api/MarketApi';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
+import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
+import { AdvancedSearchPanel } from '../apps/AdvancedSearchPanel';
 import { vibration } from '../../utils/device/vibration';
-import type { BaseAPIResponse, ChartViewportState, RatingDistribution } from '../../models/types';
+import type { BaseAPIResponse, ChartViewportState, RatingDistribution, SearchExpression } from '../../models/types';
 import { DownloadGrowthSection } from './DownloadGrowthSection';
 import { chartLegendColumns } from '../../ui/charts/chartLayout';
 
@@ -26,7 +29,7 @@ export struct OverviewSection {
     private onActiveChanged(): void {
         if (!this.active) {
             this.requestScope.cancel(); this.loadToken++; this.loading = false; this.pendingLoads = 0;
-            this.reloadAfterCurrent = false; this.endControlPress(true);
+            this.reloadAfterCurrent = false; this.endControlPress(true); this.filterInteraction.dispose();
             if (this.reloadTimer >= 0) clearTimeout(this.reloadTimer);
             return;
         }
@@ -52,6 +55,11 @@ export struct OverviewSection {
     @State private sdkOtherHidden: boolean = false;
     @State private apiHistoryViewport: ChartViewportState = { zoom: 1, panRatio: 0 };
     @State private pressedControl: string = '';
+    @State private filterExpanded: boolean = false;
+    @State private filterInitialized: boolean = false;
+    @State private filterExpression: SearchExpression | undefined = undefined;
+    @State private filterFailed: boolean = false;
+    @State private filterInteraction: DiscoveryInteraction = new DiscoveryInteraction(this.getUIContext());
     @StorageLink('vibrationLevel') private vibrationLevel: number = 1;
     private pendingLoads: number = 0;
     private reloadAfterCurrent: boolean = false;
@@ -102,6 +110,7 @@ export struct OverviewSection {
         if (this.reloadTimer >= 0) clearTimeout(this.reloadTimer);
         this.loading = false; this.reloadAfterCurrent = false;
         this.endControlPress(true);
+        this.filterInteraction.dispose();
     }
 
     aboutToAppear(): void {
@@ -408,7 +417,19 @@ export struct OverviewSection {
         }
     }
     private failed(name: string, error: Error): void {
+        if (this.filterExpression && name !== 'API 版本历史') this.filterFailed = true;
         console.error('[Dashboard][component/charts/OverviewSection][ERROR]', `${name}加载失败: ${error.message}`);
+    }
+    private applyDistributionFilter(expression: SearchExpression): void {
+        this.filterExpression = expression;
+        this.filterFailed = false;
+        this.filterExpanded = false;
+        this.load(false);
+    }
+    private clearDistributionFilter(): void {
+        this.filterExpression = undefined;
+        this.filterFailed = false;
+        this.load(false);
     }
     private load(force: boolean): void {
         if (!this.alive || !this.active) return;
@@ -418,9 +439,11 @@ export struct OverviewSection {
         }
         this.loading = true;
         this.fromCache = false;
+        this.filterFailed = false;
+        const expression = this.filterExpression;
         const token = ++this.loadToken;
         this.pendingLoads = 4;
-        fetchRatingDistribution(force, this.requestScope).then((result) => {
+        fetchRatingDistribution(force, this.requestScope, expression).then((result) => {
             if (!this.alive || token !== this.loadToken) return;
             const response = result.data as BaseAPIResponse<RatingDistribution>;
             if (!response.success || !response.data) throw new Error('评分接口未返回有效数据');
@@ -430,13 +453,13 @@ export struct OverviewSection {
                 values, total: values.reduce((sum: number, value: number) => sum + value, 0) };
             this.fromCache = this.fromCache || result.stale;
         }).catch((error: Error) => this.failed('评分分布', error)).finally(() => this.finish(token));
-        fetchSdkDistribution('min_sdk', force, this.requestScope).then((result) => {
+        fetchSdkDistribution('min_sdk', force, this.requestScope, expression).then((result) => {
             if (!this.alive || token !== this.loadToken) return;
             if (!result.data.success || !result.data.data) throw new Error('最低 SDK 接口未返回有效数据');
             this.minSdkChart = this.distribution('最低 SDK 分布', result.data.data as number[][]);
             this.fromCache = this.fromCache || result.stale;
         }).catch((error: Error) => this.failed('最低 SDK 分布', error)).finally(() => this.finish(token));
-        fetchSdkDistribution('target_sdk', force, this.requestScope).then((result) => {
+        fetchSdkDistribution('target_sdk', force, this.requestScope, expression).then((result) => {
             if (!this.alive || token !== this.loadToken) return;
             if (!result.data.success || !result.data.data) throw new Error('目标 SDK 接口未返回有效数据');
             this.targetSdkChart = this.distribution('目标 SDK 分布', result.data.data as number[][]);
@@ -473,6 +496,60 @@ export struct OverviewSection {
                     .accessibilityText('概况图表加载中')
             }
             DownloadGrowthSection()
+            Column({ space: 8 }) {
+                Row({ space: 8 }) {
+                    Text('分布图条件筛选').fontSize(15).fontWeight(FontWeight.Medium)
+                        .fontColor($r('app.color.v3_text_primary')).layoutWeight(1)
+                    Button(this.filterExpanded ? '收起筛选' : '高级筛选', { stateEffect: false })
+                        .height(34).fontSize(12)
+                        .fontColor(this.filterExpression ? Color.White : $r('app.color.diff_content'))
+                        .backgroundColor(this.filterExpression ? $r('app.color.diff_content') : $r('app.color.v3_surface_alt'))
+                        .shadow(pressSurfaceShadow(this.filterInteraction.pressedKey === 'chart-filter'))
+                        .scale({ x: this.filterInteraction.pressedKey === 'chart-filter' ? 0.97 : 1,
+                            y: this.filterInteraction.pressedKey === 'chart-filter' ? 0.97 : 1 })
+                        .visualEffect(pressVisualEffect(this.filterInteraction.pressedKey === 'chart-filter',
+                            hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                        .compositingFilter(pressLightFieldFilter(this.filterInteraction.pressedKey === 'chart-filter'))
+                        .onTouch((event: TouchEvent): void => this.filterInteraction.touch('chart-filter', event))
+                        .onClick((): void => {
+                            this.filterInteraction.activate('chart-filter');
+                            this.filterInitialized = true;
+                            this.filterExpanded = !this.filterExpanded;
+                        })
+                        .accessibilityText(`${this.filterExpanded ? '收起' : '展开'}分布图条件筛选${this.filterExpression ? '，当前已筛选' : ''}`)
+                }.width('100%')
+                if (this.filterExpression) {
+                    Row({ space: 8 }) {
+                        Text('评分、最低 SDK 与目标 SDK 分布已按高级条件筛选；API 版本历史仍为全量数据。')
+                            .fontSize(12).fontColor($r('app.color.v3_text_secondary')).layoutWeight(1)
+                        Button('清除筛选', { stateEffect: false }).height(28).fontSize(12)
+                            .attributeModifier(new DiscoveryButtonStyle(this.filterInteraction.pressedKey === 'chart-clear'))
+                            .onTouch((event: TouchEvent): void => this.filterInteraction.touch('chart-clear', event))
+                            .onClick((): void => {
+                                this.filterInteraction.activate('chart-clear');
+                                this.clearDistributionFilter();
+                            })
+                            .accessibilityText('清除分布图条件筛选')
+                    }
+                    .width('100%').padding({ left: 10, right: 10, top: 8, bottom: 8 })
+                    .borderRadius(10).backgroundColor($r('app.color.v3_surface_alt'))
+                }
+                if (this.filterInitialized) {
+                    Column() {
+                        AdvancedSearchPanel({
+                            active: this.filterExpression !== undefined,
+                            loading: this.loading,
+                            failed: this.filterFailed,
+                            panelVisible: this.active && this.filterExpanded,
+                            onApply: (expression: SearchExpression): void => this.applyDistributionFilter(expression),
+                            onClear: (): void => this.clearDistributionFilter(),
+                        })
+                    }.width('100%').visibility(this.filterExpanded ? Visibility.Visible : Visibility.None)
+                }
+            }
+            .width('100%').padding(12).borderRadius(16)
+            .backgroundColor($r('app.color.v3_surface'))
+            .border({ width: 1, color: $r('app.color.nd_card_border') })
             if (this.contentWidth >= 840) {
                 Row({ space: 12 }) {
                     Column() {

@@ -16,7 +16,8 @@ import {
     contentEnterTransition,
     startStaggerEnterAnimation,
 } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { vibration } from '../../utils/device/vibration';
 import { OverviewSection } from '../../components/charts/OverviewSection';
 import { AppTable } from '../../components/apps/AppTable';
@@ -78,7 +79,10 @@ export struct AppsPage {
     @State private searchPressed: boolean = false;
     @State private pressedControl: string = '';
     @State private advancedSearchExpanded: boolean = false;
+    @State private advancedSearchInitialized: boolean = false;
     @State private advancedSearchActive: boolean = false;
+    @State private advancedSearchFailed: boolean = false;
+    @State private advancedToggleInteraction: DiscoveryInteraction = new DiscoveryInteraction(this.getUIContext());
     @StorageLink('vibrationLevel') private vibrationLevel: number = 1;
     private lastScrollOffset: number = 0;
     private restoredScroll: boolean = false;
@@ -97,6 +101,7 @@ export struct AppsPage {
     private onActiveChanged(): void {
         if (this.active) setContinuationView(MAIN_TAB_APPS, this.lastScrollOffset);
         if (this.active) this.startPageAnimationOnce();
+        else this.advancedToggleInteraction.dispose();
     }
 
     private startPageAnimationOnce(): void {
@@ -109,6 +114,7 @@ export struct AppsPage {
     }
 
     aboutToDisappear(): void {
+        this.advancedToggleInteraction.dispose();
         flushContinuationScroll();
         this.listLoadToken++;
         this.alive = false;
@@ -252,6 +258,7 @@ export struct AppsPage {
         this.requestScope = new RequestScope();
         const loadToken = ++this.listLoadToken;
         this.loading = true;
+        this.advancedSearchFailed = false;
         const sort = this.sortChoices()[this.sortIndex].field;
         let searchKey: string | undefined = undefined;
         let searchValue: string | undefined = undefined;
@@ -294,9 +301,11 @@ export struct AppsPage {
             this.loaded = true;
         } catch (error) {
             if (loadToken !== this.listLoadToken) return;
+            this.advancedSearchFailed = this.advancedSearchActive;
             const message = (error as Error).message;
             console.error('[Dashboard][pages/main/AppsPage][ERROR]', `应用列表加载失败: ${message}`);
-            showToastSafely(this.prompt, `应用列表加载失败：${message}`, 2500, 'V3Apps');
+            showToastSafely(this.prompt, this.advancedSearchActive ?
+                '高级筛选失败，请检查条件或网络后重试' : `应用列表加载失败：${message}`, 2500, 'V3Apps');
         } finally {
             if (this.alive && loadToken === this.listLoadToken) this.loading = false;
         }
@@ -329,12 +338,14 @@ export struct AppsPage {
         this.advancedExpression = expression;
         this.advancedSearchActive = true;
         this.page = 1;
+        this.recordListState();
         this.load(false);
     }
     private clearAdvancedSearch(): void {
         this.advancedExpression = undefined;
         this.advancedSearchActive = false;
         this.page = 1;
+        this.recordListState();
         this.load(false);
     }
     private jump(): void {
@@ -461,7 +472,6 @@ export struct AppsPage {
                         this.filterText = value;
                         this.recordListState();
                     }).onSubmit(() => {
-                        this.vibrate();
                         this.applyFilter();
                     })
                     .accessibilityText(`按${this.filterChoices()[this.filterIndex].label}输入筛选内容`)
@@ -474,10 +484,9 @@ export struct AppsPage {
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
                     .compositingFilter(pressLightFieldFilter(this.pressedControl === 'apply-filter'))
                     .onTouch((event: TouchEvent): void => this.updateControlPress('apply-filter', event))
-                    .onClick(() => { this.vibrate(); this.applyFilter(); }).accessibilityText('应用筛选条件')
+                    .onClick(() => this.applyFilter()).accessibilityText('应用筛选条件')
                 Button('清除', { stateEffect: false }).height(42).margin(4).fontColor($r('app.color.diff_content'))
                     .backgroundColor($r('app.color.v3_surface')).onClick(() => {
-                        this.vibrate();
                         this.clearFilter();
                     })
                     .scale({ x: this.pressedControl === 'clear-filter' ? 0.97 : 1,
@@ -541,23 +550,36 @@ export struct AppsPage {
                         this.load(false);
                     })
                     .accessibilityText(this.descending ? '当前降序，点击改为升序' : '当前升序，点击改为降序')
-                Button(this.advancedSearchExpanded ? '收起高级搜索' : '高级组合搜索', { stateEffect: false })
+                Button(this.advancedSearchExpanded ? '收起高级筛选' : '高级筛选', { stateEffect: false })
                     .height(42).margin(4)
                     .fontColor(this.advancedSearchActive ? Color.White : $r('app.color.diff_content'))
                     .backgroundColor(this.advancedSearchActive ?
                         $r('app.color.diff_content') : $r('app.color.v3_surface'))
+                    .shadow(pressSurfaceShadow(this.advancedToggleInteraction.pressedKey === 'advanced'))
+                    .scale({ x: this.advancedToggleInteraction.pressedKey === 'advanced' ? 0.97 : 1,
+                        y: this.advancedToggleInteraction.pressedKey === 'advanced' ? 0.97 : 1 })
+                    .visualEffect(pressVisualEffect(this.advancedToggleInteraction.pressedKey === 'advanced',
+                        hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(this.advancedToggleInteraction.pressedKey === 'advanced'))
+                    .onTouch((event: TouchEvent): void => this.advancedToggleInteraction.touch('advanced', event))
                     .onClick(() => {
-                        this.vibrate();
+                        this.advancedToggleInteraction.activate('advanced');
+                        this.advancedSearchInitialized = true;
                         this.advancedSearchExpanded = !this.advancedSearchExpanded;
                     })
-                    .accessibilityText(this.advancedSearchExpanded ? '收起高级组合搜索' : '展开高级组合搜索')
+                    .accessibilityText(`${this.advancedSearchExpanded ? '收起' : '展开'}高级筛选${this.advancedSearchActive ? (this.advancedSearchFailed ? '，当前筛选失败' : '，当前启用') : ''}`)
             }.width('100%')
-            if (this.advancedSearchExpanded) {
-                AdvancedSearchPanel({
-                    active: this.advancedSearchActive,
-                    onApply: (expression: SearchExpression): void => this.applyAdvancedSearch(expression),
-                    onClear: (): void => this.clearAdvancedSearch(),
-                })
+            if (this.advancedSearchInitialized) {
+                Column() {
+                    AdvancedSearchPanel({
+                        active: this.advancedSearchActive,
+                        loading: this.loading,
+                        failed: this.advancedSearchFailed,
+                        panelVisible: this.active && this.advancedSearchExpanded,
+                        onApply: (expression: SearchExpression): void => this.applyAdvancedSearch(expression),
+                        onClear: (): void => this.clearAdvancedSearch(),
+                    })
+                }.width('100%').visibility(this.advancedSearchExpanded ? Visibility.Visible : Visibility.None)
             }
         }.width('100%').accessibilityText('应用列表筛选与排序控件')
     }

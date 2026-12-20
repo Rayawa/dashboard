@@ -1,13 +1,10 @@
 import { hdsEffect } from '@kit.UIDesignKit';
 import { formatDateTime, formatDuration, formatExactCount } from '../../utils/format/format';
-import type { SyncDuration, SyncStatusInfo } from '../../models/types';
+import type { SyncStatusInfo } from '../../models/types';
+import { durationSeconds } from '../../domain/market/SyncStatus';
 import { cancelStaggerEnterAnimation, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
-
-function durationSeconds(duration: SyncDuration | undefined): number | undefined {
-    if (!duration) return undefined;
-    return Math.max(0, Number(duration.secs ?? 0) + Number(duration.nanos ?? 0) / 1000000000);
-}
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 
 @Component
 export struct SyncStatusCard {
@@ -22,29 +19,26 @@ export struct SyncStatusCard {
     private inViewport: boolean = false;
     private deadline: number = 0;
     @Prop lastUpdated: string = '';
+    @Prop live: boolean = false;
     @Prop backendVersion: string = '';
     @Prop compact: boolean = false;
     @State private countdown: number = -1;
-    @State private pressed: boolean = false;
+    @State private interaction: DiscoveryInteraction = new DiscoveryInteraction(this.getUIContext());
     @State private animStep: number = 0;
     private countdownTimer: number = -1;
     private enterAnimationTimers: number[] = [];
 
     private resetCountdown(): void {
-        if (this.status.next_sync_countdown === null || this.status.next_sync_countdown === undefined) {
-            this.countdown = -1;
-            this.startCountdown();
-            return;
-        }
-        const value = Number(this.status.next_sync_countdown);
-        this.countdown = Number.isFinite(value) && value >= 0 ? Math.floor(value) : -1;
-        this.deadline = this.countdown >= 0 ? Date.now() + this.countdown * 1000 : 0;
+        const value = durationSeconds(this.status.next_sync_countdown);
+        this.countdown = value === undefined ? -1 : Math.ceil(value);
+        this.deadline = value === undefined ? 0 : Date.now() + value * 1000;
         this.startCountdown();
     }
 
     private startCountdown(): void {
         if (this.countdownTimer >= 0) clearInterval(this.countdownTimer);
         this.countdownTimer = -1;
+        if (!this.active) this.interaction.dispose();
         if (!this.active || !this.inViewport || this.countdown < 0 || this.status.is_syncing_all) return;
         this.countdown = Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
         if (this.countdown === 0) return;
@@ -64,6 +58,7 @@ export struct SyncStatusCard {
     }
 
     aboutToDisappear(): void {
+        this.interaction.dispose();
         cancelStaggerEnterAnimation(this.enterAnimationTimers);
         this.enterAnimationTimers = [];
         if (this.countdownTimer >= 0) {
@@ -88,13 +83,32 @@ export struct SyncStatusCard {
         return Math.max(0, estimated - elapsed);
     }
 
+    private remainingText(): string {
+        return this.status.is_syncing_all ? `预计剩余：${formatDuration(this.remainingSeconds())}` :
+            `下次同步：${this.countdown >= 0 ? formatDuration(this.countdown) : '等待服务安排'}`;
+    }
+
+    private updateText(): string {
+        return `最后更新：${formatDateTime(this.lastUpdated)} · ${this.live ? '实时' : '等待实时更新'}`;
+    }
+
+    private accessibilitySummary(): string {
+        const progress = this.status.is_syncing_all ?
+            `，进度 ${formatExactCount(this.progressValue())} / ${formatExactCount(this.progressTotal())}` : '';
+        return `同步信息，${this.status.is_syncing_all ? '全量同步中' : '当前未同步'}${progress}，` +
+            `已处理 ${formatExactCount(this.status.total_processed)}，新增 ${formatExactCount(this.status.total_inserted)}，` +
+            `跳过 ${formatExactCount(this.status.total_skipped)}，失败 ${formatExactCount(this.status.total_failed)}，` +
+            `已用时 ${formatDuration(durationSeconds(this.status.elapsed_time))}，预计总耗时 ${formatDuration(durationSeconds(this.status.estimated_total_time))}，` +
+            `${this.remainingText()}，${this.updateText()}，后端版本 ${this.backendVersion || '-'}`;
+    }
+
     build() {
         Column({ space: this.compact ? 8 : 11 }) {
             Row() {
                 Text('同步信息').fontSize(this.compact ? 17 : 18).fontWeight(FontWeight.Bold)
                     .fontColor($r('app.color.v3_text_primary'))
                 Blank()
-                Text(this.status.is_syncing_all ? '全量同步中' : '服务正常')
+                Text(this.status.is_syncing_all ? '全量同步中' : '等待同步')
                     .fontSize(this.compact ? 12 : 13)
                     .fontColor(this.status.is_syncing_all ?
                         $r('app.color.v3_accent_orange') : $r('app.color.v3_accent_green'))
@@ -102,6 +116,7 @@ export struct SyncStatusCard {
             if (this.status.is_syncing_all) {
                 Progress({ value: this.progressValue(), total: this.progressTotal() })
                     .width('100%').height(6).color($r('app.color.diff_content'))
+                    .accessibilityLevel('no')
                 Text(`进度 ${formatExactCount(this.progressValue())} / ${formatExactCount(this.progressTotal())}`)
                     .fontSize(12).fontColor($r('app.color.v3_text_secondary')).width('100%')
             }
@@ -138,12 +153,10 @@ export struct SyncStatusCard {
                         .fontColor($r('app.color.v3_text_secondary'))
                 }
             }.width('100%')
-            Text(this.status.is_syncing_all ?
-                `预计剩余：${formatDuration(this.remainingSeconds())}` :
-                `下次同步：${this.countdown >= 0 ? formatDuration(this.countdown) : '等待服务安排'}`)
+            Text(this.remainingText())
                 .fontSize(this.compact ? 12 : 13).fontColor($r('app.color.v3_text_primary')).width('100%')
             Divider().color($r('app.color.v3_chart_grid'))
-            Text(`最后更新：${formatDateTime(this.lastUpdated)}`).fontSize(12)
+            Text(this.updateText()).fontSize(12)
                 .fontColor($r('app.color.v3_text_secondary')).width('100%')
             Text(`后端版本：${this.backendVersion || '-'}`).fontSize(12)
                 .fontColor($r('app.color.v3_text_secondary')).width('100%')
@@ -151,14 +164,12 @@ export struct SyncStatusCard {
         .width('100%').padding(this.compact ? 14 : 18).borderRadius(18)
         .backgroundColor($r('app.color.v3_surface'))
         .border({ width: 1, color: $r('app.color.nd_card_border') })
-        .scale({ x: this.pressed ? 0.985 : 1, y: this.pressed ? 0.985 : 1 })
-        .animation({ duration: 130, curve: Curve.EaseOut })
-        .visualEffect(pressVisualEffect(this.pressed, hdsEffect.PointLightIlluminatedType.BORDER))
-        .compositingFilter(pressLightFieldFilter(this.pressed))
-        .onTouch((event: TouchEvent): void => {
-            if (event.type === TouchType.Down) this.pressed = true;
-            else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressed = false;
-        })
+        .shadow(pressSurfaceShadow(this.interaction.pressedKey === 'sync-card'))
+        .scale({ x: this.interaction.pressedKey === 'sync-card' ? 0.985 : 1,
+            y: this.interaction.pressedKey === 'sync-card' ? 0.985 : 1 })
+        .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'sync-card', hdsEffect.PointLightIlluminatedType.BORDER))
+        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'sync-card'))
+        .onTouch((event: TouchEvent): void => this.interaction.touch('sync-card', event))
         .opacity(this.animStep >= 1 ? 1 : 0)
         .translate({ y: this.animStep >= 1 ? 0 : 20 })
         .onVisibleAreaChange([0, 0.01], (visible: boolean, ratio: number): void => {
@@ -166,6 +177,6 @@ export struct SyncStatusCard {
             this.startCountdown();
         })
         .accessibilityGroup(true)
-        .accessibilityText(this.status.is_syncing_all ? '服务当前正在全量同步' : '服务当前状态正常')
+        .accessibilityText(this.accessibilitySummary())
     }
 }

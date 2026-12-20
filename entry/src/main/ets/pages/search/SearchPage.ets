@@ -5,6 +5,11 @@ import { hdsEffect } from '@kit.UIDesignKit';
 import { BACKGROUND_REFRESH_DELAY_MS, SEARCH_SHARED_GEOMETRY_ID } from '../../config/constants';
 import { consumeSearchTarget, setDetailTarget } from '../../state/appState';
 import { fetchAppById, fetchAppByPackage, fetchAppsPage, submitApp } from '../../services/api/MarketApi';
+import { submitInvite } from '../../services/api/MiaomiaoApi';
+import { inviteStatusLabel, isLikelyInviteInput } from '../../domain/miaomiao/InviteInput';
+import { openInviteDetail } from '../../ui/navigation/discoveryNavigation';
+import type { InviteSubmitResult } from '../../models/miaomiaoTypes';
+import { common, Want } from '@kit.AbilityKit';
 import { clearSearchHistory, getSearchHistory, setSearchHistory } from '../../services/storage/storage';
 import { searchTargetFromInput, sortSearchResults } from '../../domain/search/SearchInput';
 import { SearchResultDataSource } from '../../models/SearchResultDataSource';
@@ -36,6 +41,7 @@ interface NameSearchResult {
 
 @Component
 export struct SearchPage {
+    @Consume('pageStack') private pageStack: NavPathStack;
     @Prop @Watch('onRequestVersionChanged') requestVersion: number = 0;
     @Prop geometryId: string = SEARCH_SHARED_GEOMETRY_ID;
     onClose?: () => void;
@@ -62,6 +68,7 @@ export struct SearchPage {
     @State private namePage: number = 1;
     @State private namePages: number = 0;
     @State private nameTotal: number = 0;
+    @State private inviteResult: InviteSubmitResult | undefined = undefined;
     private nameQuery: string = '';
     private requestScope: RequestScope = new RequestScope();
     private recommendationScope: RequestScope = new RequestScope();
@@ -318,12 +325,26 @@ export struct SearchPage {
         this.nameQuery = ''; this.namePages = 0; this.namePage = 1;
         this.setResults([]);
         this.resultApp = undefined;
+        this.inviteResult = undefined;
         this.status = '正在查找应用…';
         if (recordHistory) {
             await this.remember(raw);
             if (!this.isSearchCurrent(searchToken, lifecycleToken)) return;
         }
         try {
+            if (isLikelyInviteInput(raw)) {
+                this.status = '正在解析并提交邀测链接…';
+                const inviteResponse = await submitInvite(raw, this.username || undefined);
+                if (!this.isSearchCurrent(searchToken, lifecycleToken)) return;
+                if (!inviteResponse.success || !inviteResponse.data) {
+                    throw new Error('邀测链接解析或提交失败');
+                }
+                this.inviteResult = inviteResponse.data;
+                this.openDetailAfterSearch = false;
+                this.status = `邀测已收录：${inviteResponse.data.app_name || inviteResponse.data.app_id || '未知应用'}`;
+                showToastSafely(this.prompt, '邀测任务已解析并收录', 2000, 'V3Search');
+                return;
+            }
             const target = searchTargetFromInput(raw);
             if (target.appId || target.packageName) {
                 await this.searchByTarget(target, searchToken, lifecycleToken);
@@ -459,7 +480,53 @@ export struct SearchPage {
                     .transition(contentEnterTransition(8))
             }
 
-            if (!this.loading && this.resultCount === 0) {
+            if (this.inviteResult) {
+                Column({ space: 10 }) {
+                    Text(`邀测任务：${this.inviteResult.app_name || this.inviteResult.app_id || '未知应用'}`)
+                        .fontSize(16).fontWeight(FontWeight.Bold).fontColor($r('app.color.v3_text_primary'))
+                    Text(`状态：${inviteStatusLabel(this.inviteResult.status)}${this.inviteResult.version_name ? ' · 版本 ' + this.inviteResult.version_name : ''}`)
+                        .fontSize(13).fontColor($r('app.color.v3_text_secondary'))
+                    Row({ space: 10 }) {
+                        Button('查看邀测详情', { stateEffect: false }).height(38).fontSize(13)
+                            .fontColor(Color.White).backgroundColor($r('app.color.diff_content'))
+                            .onClick((): void => {
+                                const res = this.inviteResult;
+                                if (!res) return;
+                                this.vibrate();
+                                this.onClose?.();
+                                openInviteDetail(this.pageStack, {
+                                    taskId: res.task_id || undefined,
+                                    liveResult: res.invite_test || undefined,
+                                    appTestResult: res.apptest || undefined,
+                                });
+                            })
+                            .accessibilityText('打开邀测任务详情页')
+                        if (this.inviteResult.invite_test_wap) {
+                            Button('加入测试', { stateEffect: false }).height(38).fontSize(13)
+                                .fontColor($r('app.color.diff_content')).backgroundColor($r('app.color.v3_surface_alt'))
+                                .onClick(async (): Promise<void> => {
+                                    if (!this.inviteResult?.invite_test_wap) return;
+                                    this.vibrate();
+                                    try {
+                                        const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+                                        await context.startAbility({
+                                            action: 'ohos.want.action.viewData',
+                                            entities: ['entity.system.browsable'],
+                                            uri: this.inviteResult.invite_test_wap,
+                                        } as Want);
+                                    } catch (_) {
+                                        showToastSafely(this.prompt, '无法打开加入测试链接');
+                                    }
+                                })
+                                .accessibilityText('打开应用市场加入测试')
+                        }
+                    }.width('100%')
+                }
+                .width('100%').padding(16).margin({ left: 24, right: 24, bottom: 16 })
+                .borderRadius(16).backgroundColor($r('app.color.v3_surface'))
+                .border({ width: 1, color: $r('app.color.nd_card_border') })
+                .alignItems(HorizontalAlign.Start)
+            } else if (!this.loading && this.resultCount === 0) {
                 Column({ space: 12 }) {
                     if (this.history.length > 0) {
                         Column({ space: 10 }) {

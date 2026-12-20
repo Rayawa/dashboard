@@ -28,8 +28,16 @@ const readOrders: Map<string, CacheReadOrder> = new Map();
 let memoryBytes: number = 0;
 let sizeSnapshot: number = -1;
 let sizeSnapshotAt: number = 0;
+let sizeVersion: number = 0;
 let sizeRequest: Promise<number> | undefined = undefined;
 let sizeRequestGeneration: number = -1;
+let sizeRequestVersion: number = -1;
+
+function invalidateSizeSnapshot(): void {
+    sizeVersion++;
+    sizeSnapshot = -1;
+    sizeSnapshotAt = 0;
+}
 
 function remember<T>(key: string, data: T, savedAt: number, bytes: number): void {
     const previous = memory.get(key);
@@ -97,7 +105,7 @@ function discardInvalidFile(path: string, text: string, expectedGeneration: numb
         if (generation !== expectedGeneration) return;
         try {
             // A newer atomic replacement must never be removed because an older read found corruption.
-            if (await fileIo.readText(path) === text) { await fileIo.unlink(path); sizeSnapshotAt = 0; }
+            if (await fileIo.readText(path) === text) { await fileIo.unlink(path); invalidateSizeSnapshot(); }
         } catch (_) { /* A concurrent clear or eviction already removed the file. */ }
     }).catch((): void => {});
 }
@@ -164,7 +172,7 @@ export function writeCache<T>(key: string, payload: T, expectedGeneration: numbe
             if (expectedGeneration !== generation) return;
             await fileIo.rename(temporary, path);
             temporary = '';
-            sizeSnapshotAt = 0;
+            invalidateSizeSnapshot();
             bytesSinceMaintenance += encoded.byteLength;
             scheduleMaintenance();
         } catch (error) {
@@ -216,34 +224,92 @@ export function pruneApiCache(): Promise<void> {
             for (const path of cacheFilesToRemove(files, Date.now(), CACHE_MAX_STALE_MS, CACHE_MAX_BYTES)) {
                 await fileIo.unlink(path);
             }
-            sizeSnapshotAt = 0;
+            invalidateSizeSnapshot();
             lastMaintenanceAt = Date.now();
             bytesSinceMaintenance = 0;
         } catch (error) { throw error as Error; }
     });
 }
 
+function cacheDirectories(ctx: common.Context): string[] {
+    const candidates: string[] = [ctx.cacheDir];
+    try {
+        const appCtx = ctx.getApplicationContext();
+        if (appCtx && appCtx.cacheDir) {
+            candidates.push(appCtx.cacheDir);
+        }
+    } catch (_) { /* 兼容无 applicationContext 的运行或测试上下文。 */ }
+    const normalized: string[] = [];
+    for (const raw of candidates) {
+        if (!raw) continue;
+        const trimmed = raw.length > 1 ? raw.replace(/\/+$/, '') : raw;
+        if (trimmed && !normalized.includes(trimmed)) normalized.push(trimmed);
+    }
+    normalized.sort((a: string, b: string): number => a.length - b.length);
+    const result: string[] = [];
+    for (const dir of normalized) {
+        const nested = result.some((parent: string): boolean => {
+            const prefix = parent === '/' ? '/' : `${parent}/`;
+            return dir.startsWith(prefix);
+        });
+        if (!nested) result.push(dir);
+    }
+    return result;
+}
+
 async function directorySize(path: string): Promise<number> {
     try {
-        let total = 0;
-        for (const name of await fileIo.listFile(path)) {
-            const child = `${path}/${name}`;
+        if (!await fileIo.access(path)) return 0;
+    } catch (_) {
+        return 0;
+    }
+    let names: string[];
+    try {
+        names = await fileIo.listFile(path);
+    } catch (_) {
+        return 0;
+    }
+    let total = 0;
+    for (const name of names) {
+        const child = `${path}/${name}`;
+        try {
             const stat = await fileIo.stat(child);
-            total += stat.isDirectory() ? await directorySize(child) : stat.size;
+            if (stat.isDirectory()) total += await directorySize(child);
+            else if (stat.isFile()) total += stat.size;
+        } catch (_) { /* 跳过并发重命名/删除或无权限读取的条目，避免整目录统计归零。 */ }
+    }
+    return total;
+}
+
+export function getCacheSizeBytes(context?: common.Context, forceRefresh: boolean = false): Promise<number> {
+    if (context) appContext = context;
+    if (!forceRefresh && sizeSnapshot >= 0 && Date.now() - sizeSnapshotAt < 15000) {
+        return Promise.resolve(sizeSnapshot);
+    }
+    if (!forceRefresh && sizeRequest && sizeRequestGeneration === generation && sizeRequestVersion === sizeVersion) {
+        return sizeRequest;
+    }
+    const expectedGeneration = generation;
+    const expectedVersion = sizeVersion;
+    const directories = cacheDirectories(contextOrThrow());
+    const request: Promise<number> = (async (): Promise<number> => {
+        let total = 0;
+        for (const dir of directories) {
+            total += await directorySize(dir);
         }
         return total;
-    } catch (error) { throw error as Error; }
-}
-export function getCacheSizeBytes(context?: common.Context): Promise<number> {
-    if (context) appContext = context;
-    if (sizeSnapshot >= 0 && Date.now() - sizeSnapshotAt < 15000) return Promise.resolve(sizeSnapshot);
-    if (sizeRequest && sizeRequestGeneration === generation) return sizeRequest;
-    const expectedGeneration = generation;
-    const request: Promise<number> = directorySize(contextOrThrow().cacheDir).then((size: number): number => {
-        if (generation === expectedGeneration) { sizeSnapshot = size; sizeSnapshotAt = Date.now(); }
+    })().then((size: number): number => {
+        if (generation === expectedGeneration && sizeVersion === expectedVersion) {
+            sizeSnapshot = size;
+            sizeSnapshotAt = Date.now();
+        }
         return size;
-    }).catch((): number => 0).finally((): void => { if (sizeRequest === request) sizeRequest = undefined; });
-    sizeRequest = request; sizeRequestGeneration = expectedGeneration;
+    }).catch((): number => 0).finally((): void => {
+        if (sizeRequest === request) sizeRequest = undefined;
+    });
+    sizeRequest = request;
+    sizeRequestGeneration = expectedGeneration;
+    sizeRequestVersion = expectedVersion;
     return request;
 }
 
@@ -273,18 +339,29 @@ export function clearCompleteCache(context?: common.Context): Promise<void> {
     if (context) appContext = context;
     generation++;
     pendingWrites.clear(); readOrders.clear();
-    memory.clear(); memoryBytes = 0; sizeSnapshot = -1; sizeSnapshotAt = 0;
+    memory.clear(); memoryBytes = 0;
+    invalidateSizeSnapshot();
+    sizeRequest = undefined;
     if (maintenanceTimer >= 0) { clearTimeout(maintenanceTimer); maintenanceTimer = -1; }
     return serialize(async (): Promise<void> => {
-        let complete = false;
-        try { complete = await clearDirectory(contextOrThrow().cacheDir, true); }
-        catch (error) { console.warn('[Dashboard][common/CacheService][WARN]', `文件缓存清理失败: ${JSON.stringify(error)}`); }
+        let complete = true;
+        try {
+            const directories = cacheDirectories(contextOrThrow());
+            for (const dir of directories) {
+                complete = (await clearDirectory(dir, true)) && complete;
+            }
+        } catch (error) {
+            complete = false;
+            console.warn('[Dashboard][common/CacheService][WARN]', `文件缓存清理失败: ${JSON.stringify(error)}`);
+        }
         try {
             webview.WebStorage.deleteAllData();
             webview.WebCookieManager.clearAllCookiesSync();
         } catch (error) {
             complete = false;
             console.warn('[Dashboard][common/CacheService][WARN]', `ArkWeb 缓存清理失败: ${JSON.stringify(error)}`);
+        } finally {
+            invalidateSizeSnapshot();
         }
         lastMaintenanceAt = 0;
         bytesSinceMaintenance = 0;

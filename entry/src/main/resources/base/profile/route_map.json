@@ -44,6 +44,31 @@
       "name": "CollectionManagementPage",
       "pageSourceFile": "src/main/ets/pages/collection/CollectionManagementPage.ets",
       "buildFunction": "CollectionManagementPageBuilder"
+    },
+    {
+      "name": "InviteRecordsPage",
+      "pageSourceFile": "src/main/ets/pages/discovery/InviteRecordsPage.ets",
+      "buildFunction": "InviteRecordsPageBuilder"
+    },
+    {
+      "name": "InviteDetailPage",
+      "pageSourceFile": "src/main/ets/pages/discovery/InviteDetailPage.ets",
+      "buildFunction": "InviteDetailPageBuilder"
+    },
+    {
+      "name": "PrivacyQueryPage",
+      "pageSourceFile": "src/main/ets/pages/discovery/PrivacyQueryPage.ets",
+      "buildFunction": "PrivacyQueryPageBuilder"
+    },
+    {
+      "name": "WearableQueryPage",
+      "pageSourceFile": "src/main/ets/pages/discovery/WearableQueryPage.ets",
+      "buildFunction": "WearableQueryPageBuilder"
+    },
+    {
+      "name": "LiveAppInfoPage",
+      "pageSourceFile": "src/main/ets/pages/discovery/LiveAppInfoPage.ets",
+      "buildFunction": "LiveAppInfoPageBuilder"
     }
   ]
 }

@@ -38,7 +38,7 @@ for (const legacy of ['common', 'component', 'ability', 'pages/more']) {
   assert.ok(!fs.existsSync(path.join(source, legacy)), `Uncategorized legacy directory: ${legacy}`);
 }
 assert.deepEqual(fs.readdirSync(path.join(source, 'pages/main')).sort(),
-  ['AppsPage.ets', 'CollectionPage.ets', 'HomePage.ets', 'MyPage.ets', 'SStationPage.ets']);
+  ['AppsPage.ets', 'CollectionPage.ets', 'DiscoveryPage.ets', 'HomePage.ets', 'MyPage.ets', 'SStationPage.ets']);
 for (const file of files(path.join(source, 'components'))) {
   assert.match(fs.readFileSync(file, 'utf8'), /@Component\b/, `Non-component utility: ${file}`);
 }

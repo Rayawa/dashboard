@@ -171,7 +171,7 @@ export struct WarningContent {
   private limitationCard(): void {
     Column({ space: 9 }) {
       this.noticeSection('收录范围',
-        '仅收录已正式公开发布的应用与元服务；不包含侧载、公开测试或邀请测试内容。')
+        '看板主库收录已正式公开发布的应用与元服务；发现页的邀请测试与应用查询工具另行独立提供社区投稿的邀请测试记录，以及应用市场公开的隐私、穿戴与实时元数据只读查询。')
       Divider().color($r('app.color.v3_chart_grid')).strokeWidth(0.5)
       this.noticeSection('更新延迟', '数据存在滞后性，同步质量受限于用户网络稳定性，项目组不保证信息的即时性。')
       Divider().color($r('app.color.v3_chart_grid')).strokeWidth(0.5)

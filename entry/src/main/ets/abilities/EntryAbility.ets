@@ -12,6 +12,7 @@ import {
     DEFAULT_WINDOW_WIDTH,
     LOCAL_STORAGE_KEY_WINDOW_HEIGHT,
     LOCAL_STORAGE_KEY_WINDOW_WIDTH,
+    MAIN_TAB_DEFAULT,
 } from '../config/constants';
 import {
     defaultAppsListState,
@@ -88,7 +89,7 @@ export default class EntryAbility extends UIAbility {
             setContinuationState({
                 pageUrl: want.parameters?.['targetUrl'] as string || '',
                 scrollDistance: want.parameters?.['scrollOffset'] as number || 0,
-                mainTab: mainTab ?? 1,
+                mainTab: mainTab ?? MAIN_TAB_DEFAULT,
                 routeName,
                 detailAppId,
                 detailPackageName,
@@ -97,7 +98,7 @@ export default class EntryAbility extends UIAbility {
                 overviewState: overviewState ?? defaultOverviewState(),
                 detailChartsState: detailChartsState ?? defaultDetailChartsState(),
             });
-            setMainTab(mainTab ?? 1);
+            setMainTab(mainTab ?? MAIN_TAB_DEFAULT);
             if (routeName === CONTINUATION_ROUTE_DETAIL && (detailAppId || detailPackageName)) {
                 setDetailTarget({
                     appId: detailAppId || undefined,

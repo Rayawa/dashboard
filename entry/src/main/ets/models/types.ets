@@ -132,10 +132,10 @@ export interface SyncDuration {
 }
 
 export interface SyncStatusInfo {
-    elapsed_time?: SyncDuration;
-    estimated_total_time?: SyncDuration;
+    elapsed_time?: SyncDuration | null;
+    estimated_total_time?: SyncDuration | null;
     is_syncing_all: boolean;
-    next_sync_countdown?: number | null;
+    next_sync_countdown?: SyncDuration | number | null;
     progress?: number[];
     total_failed: number;
     total_inserted: number;
@@ -257,6 +257,17 @@ export interface DeveloperRankingEntry {
     appCount: number;
 }
 
+export interface RatingRankingApp {
+    app_id: string;
+    name: string;
+    pkg_name: string;
+    developer_name: string;
+    icon_url: string;
+    download_count: number;
+    average_rating: string | null;
+    total_star_rating_count: number | null;
+}
+
 /**
  * 折线图可跨不同画布宽度恢复的视口状态。
  * panRatio 使用可平移范围中的相对位置，避免跨设备接续后因屏幕宽度变化而错位。
@@ -337,7 +348,7 @@ export interface SearchTarget extends AppRouteTarget {
 }
 
 
-export type RankingKind = 'downloads' | 'growth' | 'developers' | 'daily' | 'category' | 'segment' | 'early' | 'reputation';
+export type RankingKind = 'downloads' | 'growth' | 'developers' | 'daily' | 'category' | 'segment' | 'early' | 'reputation' | 'ratings';
 export interface RankingTarget { kind?: RankingKind; days?: number; }
 export interface AppCollectionTarget {
     title: string;
@@ -380,6 +391,18 @@ export interface TopicApp {
     icon_url: string;
 }
 export interface TopicDetail extends TopicSummary { apps: TopicApp[]; }
+export interface SubmitTopicBody { comment?: CommentInfo; }
+export interface SubmittedTopic {
+    id: string;
+    title: string;
+    sub_title: string | null;
+    name: string | null;
+    data: AppIdOrPackageName[];
+}
+export interface SubmitTopicPayload {
+    data: SubmittedTopic;
+    is_new: boolean;
+}
 export interface TopicTarget { topicId?: string; title?: string; }
 export interface SavedApp {
     appId: string;

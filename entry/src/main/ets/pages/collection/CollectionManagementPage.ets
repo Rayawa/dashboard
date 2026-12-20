@@ -4,6 +4,7 @@ import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
 import { HdsTitleBarSegment } from '../../components/common/HdsTitleBarSegment';
 import { CollectionList } from '../../components/collection/CollectionList';
 import { BrowserStatus } from '../../components/discovery/BrowserControls';
+import { EmptyStateView } from '../../components/common/EmptyStateView';
 import { getLocalCollection, removeCollectedItems } from '../../services/storage/storage';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
@@ -111,11 +112,12 @@ export struct CollectionManagementPage {
             HdsTitleBarSegment({ items: this.items, selectedIndexes: $selectedIndexes,
                 onItemClicked: (): void => { this.interaction.activate('segment'); } })
                 .enabled(!this.busy())
-            Text(`已选择 ${this.count()} 项，可跨应用和开发者页面选择后统一取消收藏。`)
-                .fontSize(13).fontColor($r('app.color.v3_text_secondary')).width('100%')
             BrowserStatus({ enterSpeed: 2, loading: this.loading || this.saving, error: this.error,
-                empty: this.currentIds().length === 0, emptyText: '当前页面没有收藏',
+                empty: false,
                 onRetry: (): void => { this.load(); } })
+            if (!this.loading && !this.saving && !this.error && this.currentIds().length === 0) {
+                EmptyStateView({ message: this.selectedIndexes[0] === 1 ? '暂无收藏的开发者' : '暂无收藏的应用' })
+            }
             CollectionList({ apps: this.apps, developers: this.developers, selectedIndex: this.selectedIndexes[0],
                 managing: true, interactive: !this.busy() && !this.error, selectedIds: this.selectedIds(),
                 onSelect: (id: string): void => this.select(id) })

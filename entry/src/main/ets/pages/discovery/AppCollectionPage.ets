@@ -34,14 +34,17 @@ export struct AppCollectionPage {
     @State private saving: boolean = false;
     private token: number = 0;
     private requestScope: RequestScope = new RequestScope();
-    private initialized: boolean = false;
+    @State private initialized: boolean = false;
     private readonly sorts: string[] = ['download_count', 'release_date', 'listed_at', 'average_rating'];
     private readonly sortOptions: SelectOption[] = [
         { value: '累计下载' }, { value: '版本发布' }, { value: '最近收录' }, { value: '评分' },
     ];
 
     private alive: boolean = false;
-    aboutToAppear(): void { this.alive = true; }
+    aboutToAppear(): void {
+        this.alive = true;
+        this.sortIndex = Math.max(0, this.sorts.indexOf(collectionSort(this.target)));
+    }
     aboutToDisappear(): void {
         this.alive = false;
         this.token++;
@@ -51,7 +54,6 @@ export struct AppCollectionPage {
     private shown(): void {
         if (!this.initialized) {
             this.initialized = true;
-            this.sortIndex = Math.max(0, this.sorts.indexOf(collectionSort(this.target)));
             this.load(false);
         }
         this.refreshFollowed();
@@ -121,7 +123,7 @@ export struct AppCollectionPage {
     }
     private titleMenus(): HdsNavigationMenuItemOptions[] {
         const items: HdsNavigationMenuItemOptions[] = [
-            { content: { label: '筛选与排序', icon: $r('sys.symbol.slider_horizontal_2_square'),
+            { content: { label: '筛选与排序', icon: $r('sys.symbol.sort'),
                 action: (): void => { this.chooseSort(); } } },
             { content: { label: '刷新应用列表', icon: $r('sys.symbol.arrow_clockwise'), isEnabled: !this.loading,
                 action: (): void => { this.interaction.activate('refresh'); this.load(true); } } },
@@ -144,8 +146,8 @@ export struct AppCollectionPage {
                 Text('当前累计下载量 1000–99999 的应用；按当前数据筛选，与赛道统计快照可能存在差异。')
                     .fontSize(13).fontColor($r('app.color.v3_text_secondary'))
             }
-            BrowserStatus({ enterSpeed: 2, loading: this.loading, error: this.error, stale: this.stale,
-                empty: this.apps.length === 0, onRetry: (): void => { this.load(true); } })
+            BrowserStatus({ enterSpeed: 2, loading: this.loading || !this.initialized, error: this.error, stale: this.stale,
+                empty: this.initialized && this.apps.length === 0, onRetry: (): void => { this.load(true); } })
             ForEach(this.apps, (app: MarketApp, index: number) => {
                 AppSummaryRow({ enterSpeed: 2, enterOrder: index, appId: app.app_id, packageName: app.pkg_name, name: app.name, iconUrl: app.icon_url,
                     subtitle: appCollectionSubtitle(app, this.target),

@@ -116,8 +116,9 @@ module.exports = ({ test, assert, load, compile, methodsFrom, etsRoot, fs, path 
 
   test('search orchestrates name and identifier lookups without navigating after a late completion', async () => {
     const { searchTargetFromInput } = load(sourcePath('domain/search/SearchInput.ets'));
+    const { isLikelyInviteInput } = load(sourcePath('domain/miaomiao/InviteInput.ets'));
     const Search = methodsFrom(sourcePath('pages/search/SearchPage.ets'), ['search', 'isSearchCurrent', 'isVisible'], {
-      RequestScope, searchTargetFromInput, showToastSafely() { throw Error('unexpected toast'); },
+      RequestScope, searchTargetFromInput, isLikelyInviteInput, showToastSafely() { throw Error('unexpected toast'); },
     });
     for (const input of ['备忘录', 'c123']) {
       const pending = deferred(), calls = [];
@@ -156,10 +157,14 @@ module.exports = ({ test, assert, load, compile, methodsFrom, etsRoot, fs, path 
 
   test('every discovery API forwards the caller scope without changing query or body contracts', async () => {
     const calls = [];
+    const submissions = [];
     const api = compile(source('services/api/MarketApi.ets'), { require: name => {
       if (name === '@kit.NetworkKit') return { http: { RequestMethod: { GET: 'GET', POST: 'POST' } } };
-      if (name.endsWith('/constants')) return {};
-      if (name.endsWith('/MarketRequest')) return { requestJson: (...args) => { calls.push(args); return Promise.resolve({}); } };
+      if (name.endsWith('/constants')) return { SUBMIT_PLATFORM: 'ray_dashboard/test' };
+      if (name.endsWith('/MarketRequest')) return {
+        requestJson: (...args) => { calls.push(args); return Promise.resolve({}); },
+        postNoCache: (...args) => { submissions.push(args); return Promise.resolve({}); },
+      };
       if (name.endsWith('/AppListQuery')) return load(sourcePath('domain/apps/AppListQuery.ets'));
       if (name.endsWith('/RankingQuery')) return load(sourcePath('domain/rankings/RankingQuery.ets'));
       throw Error(`Unexpected API import ${name}`);
@@ -170,26 +175,172 @@ module.exports = ({ test, assert, load, compile, methodsFrom, etsRoot, fs, path 
     await api.fetchCategoryGrowth({ kind: 'category' }, scope);
     await api.fetchTopics(2, 20, false, scope);
     await api.fetchTopic('topic/1', false, scope);
+    await api.fetchDownloadGrowth({}, expression, scope);
+    await api.fetchRatingRanking(20, 2, false, scope);
+    await api.fetchRatingDistribution(false, scope);
+    await api.fetchRatingDistribution(false, scope, expression);
+    await api.fetchSdkDistribution('min_sdk', false, scope, expression);
+    await api.fetchSdkDistribution('target_sdk', false, scope, expression);
+    await api.submitTopic('topic/1', { user: 'tester' });
     for (const call of calls) assert.equal(call[6], scope);
     assert.equal(calls[0][3], 'POST'); assert.equal(calls[0][4], expression);
-    assert.equal(calls.at(-1)[0], 'substance/topic%2F1');
+    assert.equal(calls[4][0], 'substance/topic%2F1');
+    assert.equal(calls[5][3], 'POST'); assert.equal(calls[5][4], expression);
+    assert.equal(calls[6][0], 'rankings/ratings?limit=20&page=2');
+    assert.equal(calls[7][3], 'GET'); assert.equal(calls[7][4], undefined);
+    for (const [index, endpoint] of [[8, 'rating'], [9, 'min_sdk'], [10, 'target_sdk']]) {
+      assert.equal(calls[index][0], `charts/${endpoint}`);
+      assert.equal(calls[index][3], 'POST'); assert.equal(calls[index][4], expression);
+    }
+    assert.equal(submissions[0][0], 'submit_substance/topic%2F1');
+    assert.equal(submissions[0][1].comment.user, 'tester');
+    assert.equal(submissions[0][1].comment.platform, 'ray_dashboard/test');
+  });
+
+  test('advanced search editing preserves the latest field, operator and value', () => {
+    const search = load(sourcePath('domain/search/SearchExpression.ets'));
+    const Panel = methodsFrom(sourcePath('components/apps/AdvancedSearchPanel.ets'),
+      ['fieldIndex', 'conditionTitle', 'statusText', 'updateCondition', 'changeOperator', 'changeValue', 'toggleCondition',
+        'setLogic', 'addCondition', 'removeCondition', 'apply'], search);
+    let expression;
+    const panel = Object.assign(new Panel(), { fields: search.ADVANCED_SEARCH_FIELDS,
+      conditions: [{ key: 'name', op: 'i_like', value: '' }],
+      logicIndex: 0, vibrate() {}, onApply: value => { expression = value; } });
+    panel.updateCondition(0, 'dev_id', 'i_like', '');
+    const equals = search.operatorsForField('dev_id').findIndex(option => option.op === 'eq');
+    panel.changeOperator(0, equals);
+    panel.changeValue(0, '123');
+    assert.equal(panel.draftChanged, true);
+    panel.apply();
+    assert.equal(expression.and[0].key, 'dev_id');
+    assert.equal(expression.and[0].op, 'eq');
+    assert.equal(expression.and[0].value, '123');
+    assert.equal(panel.draftChanged, false);
+    assert.equal(panel.expandedIndex, -1);
+    const notNull = search.operatorsForField('dev_id').findIndex(option => option.op === 'is_not_null');
+    panel.changeOperator(0, notNull);
+    panel.changeValue(0, 'late input');
+    panel.apply();
+    assert.equal(expression.and[0].key, 'dev_id');
+    assert.equal(expression.and[0].op, 'is_not_null');
+    assert.equal(expression.and[0].value, null);
+    panel.addCondition();
+    assert.equal(panel.expandedIndex, 1);
+    const previous = expression;
+    panel.apply();
+    assert.equal(expression, previous);
+    assert.ok(panel.validationMessage.includes('第2个条件'));
+    assert.equal(panel.statusText(), '待应用');
+    panel.changeValue(1, 'Harmony');
+    panel.toggleCondition(1);
+    panel.setLogic(1);
+    panel.apply();
+    assert.equal(expression.or.length, 2);
+    assert.equal(expression.or[0].key, 'dev_id');
+    assert.equal(expression.or[1].value, '%Harmony%');
+    panel.removeCondition(0);
+    assert.equal(panel.conditions[0].value, 'Harmony');
+    assert.equal(panel.draftChanged, true);
+    panel.apply();
+    panel.loading = true; assert.equal(panel.statusText(), '筛选中');
+    panel.loading = false; panel.failed = true; assert.equal(panel.statusText(), '筛选失败');
+  });
+
+  test('sync stream reconnects after completion and cancels active connections or scheduled retries', async () => {
+    const connections = [], timers = new Map(), updates = [];
+    let nextTimer = 0;
+    const { subscribeSyncStatus } = compile(source('services/api/SyncStatusStream.ets'), {
+      setTimeout: (fn, wait) => { const id = ++nextTimer; timers.set(id, { fn, wait }); return id; },
+      clearTimeout: id => timers.delete(id),
+      require: name => {
+        if (name.endsWith('/constants')) return { SAPIBaseURL: { toString: () => 'https://api.test/' },
+          DEFAULT_NETWORK_TIMEOUT_MS: 10000, createApiRequestHeaders: () => ({ 'User-Agent': 'test' }) };
+        if (name.endsWith('/SyncStatus')) return load(sourcePath('domain/market/SyncStatus.ets'));
+        if (name === '@kit.ArkTS') return { util: { TextDecoder: { create: () => {
+          const decoder = new TextDecoder(); return { decodeToString: (bytes, options) => decoder.decode(bytes, options) };
+        } } } };
+        if (name === '@kit.NetworkKit') return { http: { RequestMethod: { GET: 'GET' }, createHttp: () => {
+          const pending = deferred(), connection = { pending, destroyed: 0 };
+          connections.push(connection);
+          return { on: (_name, callback) => { connection.receive = callback; },
+            requestInStream: (url, options) => {
+              assert.equal(url, 'https://api.test/sync_status/stream');
+              assert.equal(options.header.Accept, 'text/event-stream');
+              assert.equal(options.header['User-Agent'], 'test');
+              return pending.promise;
+            }, destroy: () => { connection.destroyed++; } };
+        } } };
+        throw Error(`Unexpected sync stream import ${name}`);
+      },
+    });
+    let disconnects = 0;
+    const scope = new RequestScope(); subscribeSyncStatus(scope, value => updates.push(value.total_processed), () => disconnects++);
+    const event = 'event: sync_status\ndata: {"is_syncing_all":true,"total_processed":3,"total_inserted":0,"total_skipped":0,"total_failed":0}\n\n';
+    connections[0].receive(new TextEncoder().encode(event).buffer); assert.deepEqual(updates, [3]);
+    connections[0].pending.resolve(200); await tick();
+    assert.equal(connections[0].destroyed, 1); assert.equal(timers.size, 1); assert.equal(disconnects, 1);
+    const [id, retry] = [...timers][0]; timers.delete(id); retry.fn();
+    assert.equal(connections.length, 2);
+    scope.cancel(); assert.equal(connections[1].destroyed, 1);
+    connections[1].receive(new TextEncoder().encode(event).buffer);
+    connections[1].pending.resolve(200); await tick();
+    assert.deepEqual(updates, [3]); assert.equal(timers.size, 0); assert.equal(disconnects, 1);
+    const second = new RequestScope(); subscribeSyncStatus(second, () => {});
+    connections[2].pending.reject(Error('offline')); await tick();
+    assert.equal(timers.size, 1); second.cancel(); assert.equal(timers.size, 0);
   });
 
   test('discovery pages release requests when leaving and ignore their late responses', async () => {
-    for (const name of ['TopicsPage', 'AppCollectionPage', 'RankingPage']) {
+    for (const name of ['TopicsPage', 'AppCollectionPage', 'RankingPage', 'InviteRecordsPage']) {
       const pending = deferred(); let scope;
       const fetch = (...args) => { scope = args.at(-1); return scope.waitFor(pending.promise); };
       const Page = methodsFrom(sourcePath(`pages/discovery/${name}.ets`), ['load', 'aboutToDisappear'], {
-        RequestScope, fetchTopics: fetch, fetchAppsQuery: fetch, fetchAppsPage: fetch,
+        RequestScope, fetchTopics: fetch, fetchAppsQuery: fetch, fetchAppsPage: fetch, fetchInviteRecords: fetch,
         collectionExpression: () => ({}), DISCOVERY_PAGE_SIZE: 20,
       });
       const page = Object.assign(new Page(), { alive: true, token: 0, requestScope: new RequestScope(),
+        actionScope: new RequestScope(), statusValues: [undefined], listedValues: [undefined], statusIndex: 0, listedIndex: 0,
+        appliedQuery: '', items: [], apps: [],
         target: {}, page: 1, sortIndex: 0, sorts: ['download_count'], interaction: { dispose() {} }, kind: () => 'downloads' });
       const operation = page.load(false); page.aboutToDisappear(); await operation;
       assert.equal(scope.cancelled, true); assert.equal(page.error, ''); assert.equal(page.alive, false);
-      pending.resolve({ data: { success: true, data: { data: [{ app_id: 'late' }], total_count: 1 } } });
-      await tick(); assert.equal(page.apps.length, 0);
+      pending.resolve({ data: { success: true, data: { data: [{ app_id: 'late' }], items: [{ app_id: 'late' }], total_count: 1 } } });
+      await tick(); assert.equal(page.apps.length, 0); assert.equal(page.items.length, 0);
     }
+    const detailPending = deferred(); let detailScope;
+    const detailFetch = (...args) => { detailScope = args.at(-1); return detailScope.waitFor(detailPending.promise); };
+    const InviteDetail = methodsFrom(sourcePath('pages/discovery/InviteDetailPage.ets'), ['loadDetail', 'aboutToDisappear'], {
+      RequestScope, fetchInviteRecordDetail: detailFetch,
+    });
+    const detailPage = Object.assign(new InviteDetail(), { alive: true, token: 0, requestScope: new RequestScope(),
+      interaction: { dispose() {} }, effectiveTaskId: () => 'b9f2ea0d1ca5192630113e0d2970c802', error: '' });
+    const detailOp = detailPage.loadDetail(false); detailPage.aboutToDisappear(); await detailOp;
+    assert.equal(detailScope.cancelled, true); assert.equal(detailPage.alive, false);
+    const toolCases = [
+      ['PrivacyQueryPage', 'fetchAppPrivacy'],
+      ['WearableQueryPage', 'fetchWearableApp'],
+      ['LiveAppInfoPage', 'fetchLiveAppInfo'],
+    ];
+    for (const [pageName, fetchName] of toolCases) {
+      const toolPending = deferred(); let toolScope;
+      const toolFetch = (...args) => { toolScope = args.at(-1); return toolScope.waitFor(toolPending.promise); };
+      const globals = { RequestScope };
+      globals[fetchName] = toolFetch;
+      const ToolPage = methodsFrom(sourcePath(`pages/discovery/${pageName}.ets`), ['query', 'aboutToDisappear'], globals);
+      const toolPage = Object.assign(new ToolPage(), { alive: true, token: 0, requestScope: new RequestScope(),
+        interaction: { dispose() {} }, input: 'C123', error: '' });
+      const toolOp = toolPage.query(false); toolPage.aboutToDisappear(); await toolOp;
+      assert.equal(toolScope.cancelled, true); assert.equal(toolPage.alive, false);
+    }
+    let clearedTimer = -1; let disposed = 0;
+    const Discovery = methodsFrom(sourcePath('pages/main/DiscoveryPage.ets'), ['aboutToDisappear'], {
+      flushContinuationScroll() {}, clearTimeout: id => { clearedTimer = id; },
+    });
+    const discoveryPage = Object.assign(new Discovery(), { alive: true,
+      interaction: { dispose() { disposed++; } }, restoreScrollTimer: 42 });
+    discoveryPage.aboutToDisappear();
+    assert.equal(discoveryPage.alive, false); assert.equal(disposed, 1);
+    assert.equal(clearedTimer, 42); assert.equal(discoveryPage.restoreScrollTimer, -1);
   });
 
   test('latest list request cancels the old subscriber without clearing the new loading state', async () => {
@@ -204,6 +355,7 @@ module.exports = ({ test, assert, load, compile, methodsFrom, etsRoot, fs, path 
       cancelStaggerEnterAnimation() {},
     });
     const page = Object.assign(new Apps(), { alive: true, requestScope: new RequestScope(), listLoadToken: 0,
+      advancedToggleInteraction: { dispose() {} },
       page: 1, sortIndex: 0, descending: true, typeIndex: 0, appliedFilterText: '', loading: false,
       sortChoices: () => [{ field: 'download_count' }], pageSize: () => 20, restoreScrollTimer: -1 });
     const first = page.load(false); const second = page.load(true);

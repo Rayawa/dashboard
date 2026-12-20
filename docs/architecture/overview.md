@@ -8,8 +8,8 @@
 entry/src/main/ets/
 ├─ abilities/       UIAbility 与分享 ExtensionAbility 入口
 ├─ pages/           路由页面与生命周期编排
-│  ├─ Dashboard.ets HdsNavigation 与五个主标签的宿主
-│  ├─ main/         S站、首页、收藏、应用概况/总表、我的
+│  ├─ Dashboard.ets HdsNavigation 与五个活跃主标签的宿主
+│  ├─ main/         首页、收藏、发现、应用概况/总表、我的（S站仅保留源码归档）
 │  ├─ collection/   收藏管理
 │  ├─ search/       应用搜索
 │  ├─ detail/       原生应用详情
@@ -104,7 +104,7 @@ entry/src/main/ets/
 
 ## 目录与文档归属
 
-- `pages/main/` 只放五个底部标签页，搜索和管理等二级流程按业务放在其他页面目录。页面编排状态、导航和加载，可复用界面放入 `components/<业务>/`。
+- `pages/main/` 只放五个活跃底部标签页（首页、收藏、发现、详情、我的；`SStationPage.ets` 仅保留源码归档），搜索和管理等二级流程按业务放在其他页面目录。页面编排状态、导航和加载，可复用界面放入 `components/<业务>/`。
 - 纯业务计算放入 `domain/<业务>/`，平台 I/O 放入 `services/<能力>/`，通用非 UI 工具放入 `utils/<用途>/`，UI 辅助逻辑放入 `ui/<用途>/`。不恢复大而杂的 `common/` 目录。
 - `components/` 只放 ArkUI 组件；图表计算位于 `domain/charts/`，图表布局位于 `ui/charts/`。
 - 项目入口见 [README](../../README.md)，仓库约定见 [AGENTS](../../AGENTS.md)；既有翻译保留在 `docs/i18n/`。

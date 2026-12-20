@@ -4,9 +4,7 @@ import { HomeStatCard } from '../../components/home/HomeStatCard';
 import { RecentAppCard } from '../../components/home/RecentAppCard';
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { IdleTask } from '../../utils/runtime/FrameScheduler';
-import { HomeReputationCard } from '../../components/home/HomeReputationCard';
 import { openMarketRanking, openMarketTopic } from '../../ui/navigation/discoveryNavigation';
-import { DiscoveryShortcuts } from '../../components/discovery/DiscoveryShortcuts';
 import { curves, PromptAction } from '@kit.ArkUI';
 import { hdsEffect } from '@kit.UIDesignKit';
 import {
@@ -17,9 +15,9 @@ import {
     RESPONSIVE_BREAKPOINT_MEDIUM,
 } from '../../config/constants';
 import { flushContinuationScroll, setContinuationScrollDistance, getContinuationState, setContinuationView, setDetailTarget } from '../../state/appState';
-import { fetchAppsPage, fetchDailyMaxDownloads, fetchDeveloperRanking, fetchMarketInfo } from '../../services/api/MarketApi';
+import { fetchAppsPage, fetchMarketInfo } from '../../services/api/MarketApi';
+import { subscribeSyncStatus } from '../../services/api/SyncStatusStream';
 import { formatDateTime } from '../../utils/format/format';
-import { latestDailyMaxRecords } from '../../domain/rankings/DailyRanking';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import {
     cancelStaggerEnterAnimation,
@@ -33,13 +31,11 @@ import { getDeviceName } from '../../services/storage/storage';
 import type {
     AppRouteTarget,
     BaseAPIResponse,
-    DailyMaxDownloadApp,
-    DeveloperRankingEntry,
     MarketApp,
     MarketInfo,
     PageInfo,
+    SyncStatusInfo,
 } from '../../models/types';
-import { HomeRankings } from '../../components/home/HomeRankings';
 import { SyncStatusCard } from '../../components/home/SyncStatusCard';
 
 @Component
@@ -55,6 +51,9 @@ export struct HomePage {
     @StorageLink('username') private username: string = '';
     @StorageLink('vibrationLevel') private vibrationLevel: number = 1;
     @State private market: MarketInfo | undefined = undefined;
+    @State private liveSyncStatus: SyncStatusInfo | undefined = undefined;
+    @State private liveSyncUpdated: string = '';
+    @State private syncStreamLive: boolean = false;
     @State private loading: boolean = false;
     @State private errorMessage: string = '';
     @State private stale: boolean = false;
@@ -62,13 +61,11 @@ export struct HomePage {
     @State private lastUpdated: string = '';
     @State private loaded: boolean = false;
     @State private recentApps: MarketApp[] = [];
-    @State private dailyMaxApps: DailyMaxDownloadApp[] = [];
-    @State private reputationRefreshVersion: number = 0;
-    @State private developerRanking: DeveloperRankingEntry[] = [];
     @State private contentWidth: number = 0;
     @State private animStep: number = 0;
     @State private displayCardPressed: string = '';
     private requestScope: RequestScope = new RequestScope();
+    private syncStatusScope?: RequestScope;
     private alive: boolean = false;
     private loadToken: number = 0;
     private auxiliaryTask?: IdleTask;
@@ -80,15 +77,43 @@ export struct HomePage {
     private enterAnimationTimers: number[] = [];
     private restoreScrollTimer: number = -1;
 
-    aboutToAppear(): void { this.alive = true; if (this.requestScope.cancelled) this.requestScope = new RequestScope(); }
+    aboutToAppear(): void {
+        this.alive = true;
+        if (this.requestScope.cancelled) this.requestScope = new RequestScope();
+        if (this.active) this.startSyncStatus();
+    }
+
+    private startSyncStatus(): void {
+        if (!this.alive || !this.active || this.syncStatusScope) return;
+        const scope = new RequestScope();
+        this.syncStatusScope = scope;
+        subscribeSyncStatus(scope, (status): void => {
+            if (!this.alive || !this.active || scope.cancelled) return;
+            this.liveSyncStatus = status;
+            this.liveSyncUpdated = new Date().toISOString();
+            this.syncStreamLive = true;
+        }, (): void => {
+            if (!scope.cancelled) this.syncStreamLive = false;
+        });
+    }
+
+    private stopSyncStatus(): void {
+        this.syncStatusScope?.cancel();
+        this.syncStatusScope = undefined;
+        this.liveSyncStatus = undefined;
+        this.liveSyncUpdated = '';
+        this.syncStreamLive = false;
+    }
 
     private onActiveChanged(): void {
         if (this.active) setContinuationView(MAIN_TAB_HOME, this.lastScrollOffset);
         if (!this.active) {
+            this.stopSyncStatus();
             this.auxiliaryTask?.cancel(); this.requestScope.cancel(); this.loadToken++;
             this.loading = false; this.reloadAfterCurrent = false; this.auxiliaryStarted = false; return;
         }
         if (this.requestScope.cancelled) this.requestScope = new RequestScope();
+        this.startSyncStatus();
         if (this.loaded) {
             this.startPageAnimationOnce();
             if (!this.auxiliaryStarted) {
@@ -96,7 +121,7 @@ export struct HomePage {
                 this.auxiliaryTask = new IdleTask(this.getUIContext(), (): void => {
                     if (!this.alive || !this.active || token !== this.loadToken) return;
                     this.auxiliaryStarted = true;
-                    this.loadRecentApps(false, token); this.loadRankings(false, token);
+                    this.loadRecentApps(false, token);
                 });
             }
         }
@@ -113,6 +138,7 @@ export struct HomePage {
     }
 
     aboutToDisappear(): void {
+        this.stopSyncStatus();
         this.requestScope.cancel();
         this.alive = false; this.loadToken++; this.auxiliaryTask?.cancel();
         flushContinuationScroll();
@@ -150,13 +176,17 @@ export struct HomePage {
         if (!this.alive || !this.active) return;
         if (this.loading) { this.reloadAfterCurrent = this.reloadAfterCurrent || force; return; }
         const token = ++this.loadToken;
+        const syncUpdatedAt = this.liveSyncUpdated;
         this.loading = true; this.errorMessage = '';
-        if (force) this.reputationRefreshVersion++;
         try {
             const result = await fetchMarketInfo(force, this.requestScope);
             if (!this.alive || token !== this.loadToken) return;
             if (!result.data.success || !result.data.data) throw new Error('市场概览数据不可用');
             this.market = result.data.data; this.stale = result.stale;
+            if (!result.fromCache && syncUpdatedAt === this.liveSyncUpdated) {
+                this.liveSyncStatus = undefined;
+                this.liveSyncUpdated = '';
+            }
             this.cachedAt = result.cachedAt; this.lastUpdated = result.data.timestamp; this.loaded = true;
             this.startPageAnimationOnce();
         } catch (error) {
@@ -170,7 +200,6 @@ export struct HomePage {
                     if (!this.alive || !this.active || token !== this.loadToken) return;
                     this.auxiliaryStarted = true;
                     this.loadRecentApps(force, token);
-                    this.loadRankings(force, token);
                 });
                 if (this.reloadAfterCurrent) { this.reloadAfterCurrent = false; this.load(true); }
             }
@@ -197,18 +226,6 @@ export struct HomePage {
         }
     }
 
-    private async loadRankings(force: boolean, token: number): Promise<void> {
-        const daily = fetchDailyMaxDownloads(force, this.requestScope).then((result): void => {
-            if (this.alive && token === this.loadToken && result.data.success) {
-                this.dailyMaxApps = latestDailyMaxRecords(result.data.data || [], 10);
-            }
-        });
-        const developers = fetchDeveloperRanking(10, 1, force, this.requestScope).then((result): void => {
-            if (this.alive && token === this.loadToken && result.data.success) this.developerRanking = result.data.data || [];
-        });
-        await Promise.allSettled([daily, developers]);
-    }
-
     private openDetail(app: MarketApp): void {
         const target: AppRouteTarget = {
             appId: app.app_id,
@@ -220,18 +237,6 @@ export struct HomePage {
             this.onOpenAppDetail?.(target);
         } catch (error) {
             console.error('[Dashboard][pages/main/HomePage][ERROR]', `打开应用详情失败: ${JSON.stringify(error)}`);
-            showToastSafely(this.prompt, '暂时无法打开应用详情', 1800, 'HomePage');
-        }
-    }
-
-    private openRankedDetail(app: DailyMaxDownloadApp): void {
-        const target: AppRouteTarget = { appId: app.app_id, packageName: app.pkg_name };
-        try {
-            setDetailTarget(target);
-            this.onOpenAppDetail?.(target);
-        } catch (error) {
-            console.error('[Dashboard][pages/main/HomePage][ERROR]',
-                `打开排行榜应用详情失败: ${JSON.stringify(error)}`);
             showToastSafely(this.prompt, '暂时无法打开应用详情', 1800, 'HomePage');
         }
     }
@@ -327,33 +332,19 @@ export struct HomePage {
     private dataAndStatus(): void {
         Column({ space: 14 }) {
             this.totalRelationCard()
-            Column({ space: 10 }) {
-                this.statsGrid()
-                DiscoveryShortcuts()
-            }.width('100%')
+            this.statsGrid()
             if (this.market) {
                 SyncStatusCard({
                     active: this.active,
-                    status: this.market.sync_status,
-                    lastUpdated: this.lastUpdated,
+                    status: this.liveSyncStatus ?? this.market.sync_status,
+                    lastUpdated: this.liveSyncUpdated || this.lastUpdated,
+                    live: this.syncStreamLive && this.liveSyncStatus !== undefined,
                     backendVersion: this.market.crate_version,
                     compact: this.contentWidth >= 840,
                 })
                 .opacity(this.animStep >= 2 ? 1 : 0)
                 .translate({ y: this.animStep >= 2 ? 0 : 20 })
             }
-        }.width('100%')
-    }
-
-    @Builder
-    private rankings(): void {
-        Column({ space: 14 }) {
-            HomeReputationCard({ active: this.active, refreshVersion: this.reputationRefreshVersion })
-            HomeRankings({
-                dailyApps: this.dailyMaxApps,
-                developers: this.developerRanking,
-                onOpenApp: (app: DailyMaxDownloadApp): void => this.openRankedDetail(app),
-            })
         }.width('100%')
     }
 
@@ -534,7 +525,6 @@ export struct HomePage {
                         Scroll(this.scroller) {
                             Column({ space: 14 }) {
                                 Blank().height(110).width('100%')
-                                this.rankings()
                                 this.recentSection()
                                 Blank().height(96).width('100%')
                             }
@@ -566,7 +556,6 @@ export struct HomePage {
                         this.greetingHeader()
                         this.statusNotices()
                         this.dataAndStatus()
-                        this.rankings()
                         this.recentSection()
                         Blank().height(96).width('100%')
                     }

@@ -37,6 +37,15 @@ export function isHdrLightFieldSupported(): boolean {
     return deviceInfo.sdkApiVersion >= 24;
 }
 
+/** 使用全局卡片阴影，按下时减弱高度与扩散。 */
+export function pressSurfaceShadow(pressed: boolean, visible: boolean = true): ShadowOptions {
+    return {
+        radius: visible ? (pressed ? 3 : 8) : 0,
+        color: visible ? $r('app.color.v3_shadow') : Color.Transparent,
+        offsetY: visible ? (pressed ? 1 : 2) : 0,
+    };
+}
+
 /**
  * Dashboard 可按压组件统一使用的点光源。
  *
