@@ -1,8 +1,9 @@
+import { appEntry, showAppEntryActions } from '../../ui/interaction/AppEntryActions';
 import type { MarketApp } from '../../models/types';
 import { curves } from '@kit.ArkUI';
 import { hdsEffect } from '@kit.UIDesignKit';
 import { formatDateTime, formatDownloadCount } from '../../utils/format/format';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 
 @Component
 export struct SearchRecommendationCard {
@@ -36,11 +37,13 @@ export struct SearchRecommendationCard {
         .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
         .visualEffect(pressVisualEffect(this.pressed,
             hdsEffect.PointLightIlluminatedType.BORDER))
-        .compositingFilter(pressLightFieldFilter(this.pressed))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) this.pressed = true;
             else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressed = false;
         })
+        .gesture(LongPressGesture().onAction((): void => {
+            showAppEntryActions(this.getUIContext(), appEntry(this.app));
+        }))
         .onClick(() => this.onOpen(this.app))
         .accessibilityGroup(true)
         .accessibilityText(`推荐应用${this.app.name || '未知应用'}，开发者${this.app.developer_name || '未知'}`)
@@ -85,11 +88,13 @@ export struct SearchResultCard {
         .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
         .visualEffect(pressVisualEffect(this.pressed,
             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT))
-        .compositingFilter(pressLightFieldFilter(this.pressed))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) this.pressed = true;
             else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressed = false;
         })
+        .gesture(LongPressGesture().onAction((): void => {
+            showAppEntryActions(this.getUIContext(), appEntry(this.app));
+        }))
         .onClick(() => this.onOpen(this.app))
         .accessibilityGroup(true).accessibilityText(`打开${this.app.name || '未知应用'}详情`)
     }

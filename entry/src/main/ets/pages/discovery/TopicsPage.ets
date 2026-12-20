@@ -1,8 +1,9 @@
+import { DiscoveryGrid } from '../../components/discovery/DiscoveryGrid';
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { HdsNavigationMenuItemOptions, hdsEffect } from '@kit.UIDesignKit';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { extractTopicId } from '../../domain/search/TopicInput';
 import { openDiscoveryApp, openMarketTopic } from '../../ui/navigation/discoveryNavigation';
 import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
@@ -82,19 +83,7 @@ export struct TopicsPage {
                 empty: this.apps.length + this.topics.length === 0,
                 emptyText: this.target.topicId ? '专题暂无已收录应用' : '暂无专题',
                 onRetry: (): void => { this.load(true); } })
-            ForEach(this.topics, (topic: TopicSummary, index: number) => {
-                AppSummaryRow({ enterSpeed: 2, enterOrder: index, showIcon: false, name: topic.title || '未命名专题',
-                    subtitle: `${topic.subtitle || ''}\n收录于 ${formatDateTime(topic.created_at)}`.trim(),
-                    onOpen: (): void => {
-                        openMarketTopic(this.pageStack, { topicId: topic.substance_id, title: topic.title });
-                    } })
-            }, (topic: TopicSummary) => topic.substance_id)
-            ForEach(this.apps.slice((this.page - 1) * DISCOVERY_PAGE_SIZE, this.page * DISCOVERY_PAGE_SIZE), (app: TopicApp, index: number) => {
-                AppSummaryRow({ enterSpeed: 2, enterOrder: index, appId: app.app_id, packageName: app.pkg_name, name: app.name, iconUrl: app.icon_url, subtitle: `专题：${this.target.title || '当前专题'}`,
-                    onOpen: (): void => {
-                        openDiscoveryApp(this.pageStack, { appId: app.app_id, packageName: app.pkg_name });
-                    } })
-            }, (app: TopicApp) => app.app_id)
+            DiscoveryGrid({ content: (): void => { this.rows(); } })
             BrowserPagination({ enterSpeed: 2, page: this.page, total: this.target.topicId ? this.apps.length : this.total,
                 pageSize: DISCOVERY_PAGE_SIZE, loading: this.loading,
                 onPage: (page: number): void => {
@@ -195,7 +184,7 @@ export struct TopicsPage {
                     y: this.interaction.pressedKey === 'submit-topic-go' ? 0.98 : 1 })
                 .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'submit-topic-go',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'submit-topic-go'))
+
                 .onTouch((event: TouchEvent): void => this.interaction.touch('submit-topic-go', event))
                 .onClick((): void => {
                     this.interaction.activate('submit-topic-go');
@@ -205,6 +194,27 @@ export struct TopicsPage {
         }
         .width('100%').padding({ left: 20, right: 20, top: 12, bottom: 28 })
     }
+    @Builder
+    private rows(): void {
+        ForEach(this.topics, (topic: TopicSummary, index: number) => {
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: index, showIcon: false, name: topic.title || '未命名专题',
+                    subtitle: `${topic.subtitle || ''}\n收录于 ${formatDateTime(topic.created_at)}`.trim(),
+                    onOpen: (): void => {
+                        openMarketTopic(this.pageStack, { topicId: topic.substance_id, title: topic.title });
+                    } })
+            }
+        }, (topic: TopicSummary) => topic.substance_id)
+        ForEach(this.apps.slice((this.page - 1) * DISCOVERY_PAGE_SIZE, this.page * DISCOVERY_PAGE_SIZE), (app: TopicApp, index: number) => {
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: index, appId: app.app_id, packageName: app.pkg_name, name: app.name, iconUrl: app.icon_url, subtitle: `专题：${this.target.title || '当前专题'}`,
+                    onOpen: (): void => {
+                        openDiscoveryApp(this.pageStack, { appId: app.app_id, packageName: app.pkg_name });
+                    } })
+            }
+        }, (app: TopicApp) => app.app_id)
+    }
+
     build() {
         MarketPageFrame({ resetKey: String(this.page), title: this.target.title || '专题浏览',
             busy: this.loading || this.submitting, menuProvider: (_busy: boolean): HdsNavigationMenuItemOptions[] => this.titleMenus(), content: (): void => { this.content(); },

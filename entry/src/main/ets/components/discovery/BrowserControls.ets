@@ -1,3 +1,4 @@
+import { showToastSafely } from '../../ui/feedback/safeUi';
 import { DiscoveryEnter } from './DiscoveryEnter';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
@@ -40,10 +41,25 @@ export struct BrowserPagination {
     @Prop total: number = 0;
     @Prop pageSize: number = 20;
     @Prop loading: boolean = false;
+    @Prop allowJump: boolean = false;
+    @State private pageInput: string = '';
     onPage: (page: number) => void = (): void => {};
     aboutToDisappear(): void { this.interaction.dispose(); }
+    private jump(): void {
+        if (this.loading) return;
+        const page = Number(this.pageInput);
+        const last = Math.max(1, Math.ceil(this.total / this.pageSize));
+        this.interaction.activate('jump');
+        if (!Number.isInteger(page) || page < 1 || page > last) {
+            showToastSafely(this.getUIContext().getPromptAction(), `请输入 1–${last} 之间的页码`);
+            return;
+        }
+        this.pageInput = '';
+        if (page !== this.page) this.onPage(page);
+    }
+
     @Builder
-    private body(): void {
+    private buttons(): void {
         Row({ space: 12 }) {
             Button('上一页', { stateEffect: false }).attributeModifier(new DiscoveryButtonStyle(this.interaction.pressedKey === 'discovery-1'))
                     .onTouch((event: TouchEvent): void => this.interaction.touch('discovery-1', event)).enabled(!this.loading && this.page > 1)
@@ -55,6 +71,22 @@ export struct BrowserPagination {
                 .onClick((): void => { this.interaction.activate('discovery-2'); this.onPage(this.page + 1); })
         }.width('100%')
     }
+    @Builder
+    private body(): void {
+        Column({ space: 10 }) {
+            this.buttons()
+            if (this.allowJump && this.total > this.pageSize) {
+                Row({ space: 8 }) {
+                    TextInput({ placeholder: '输入页码', text: this.pageInput })
+                        .type(InputType.Number).enterKeyType(EnterKeyType.Go).layoutWeight(1)
+                        .onChange((value: string): void => { this.pageInput = value; })
+                        .onSubmit((): void => this.jump()).accessibilityText('输入要跳转的页码')
+                    Button('跳转').enabled(!this.loading).onClick((): void => this.jump())
+                }.width('100%').constraintSize({ maxWidth: 320 })
+            }
+        }.width('100%')
+    }
+
     build() {
         DiscoveryEnter({ order: 0, speed: this.enterSpeed, content: (): void => { this.body(); } })
     }

@@ -16,6 +16,8 @@ export function parseLocalCollection(raw: string): LocalCollection {
                     packageName: typeof app.packageName === 'string' ? app.packageName : '',
                     name: typeof app.name === 'string' && app.name ? app.name : app.appId,
                     iconUrl: typeof app.iconUrl === 'string' ? app.iconUrl : '',
+                    developerName: typeof app.developerName === 'string' ? app.developerName : undefined,
+                    category: typeof app.category === 'string' ? app.category : undefined,
                 });
             }
         }
@@ -28,7 +30,8 @@ export function parseLocalCollection(raw: string): LocalCollection {
                 developerIds.add(developer.developerId);
                 result.developers.push({ developerId: developer.developerId,
                     developerName: typeof developer.developerName === 'string' && developer.developerName ?
-                        developer.developerName : developer.developerId });
+                        developer.developerName : developer.developerId,
+                    appCount: Number.isInteger(developer.appCount) && (developer.appCount ?? -1) >= 0 ? developer.appCount : undefined });
             }
         }
     } catch (_) { /* 损坏的整个文档视为空集合。 */ }

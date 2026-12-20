@@ -9,7 +9,7 @@ import {
 import { DiscoveryEnter } from '../../components/discovery/DiscoveryEnter';
 import { DiscoveryShortcuts } from '../../components/discovery/DiscoveryShortcuts';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import {
     openInviteRecords,
     openLiveAppInfo,
@@ -283,7 +283,7 @@ export struct DiscoveryPage {
             5,
             84,
         ))
-        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `section-${item.key}`))
+
         .onTouch((event: TouchEvent): void => this.interaction.touch(`section-${item.key}`, event))
         .onClick((): void => {
             this.interaction.activate(`section-${item.key}`);
@@ -338,7 +338,7 @@ export struct DiscoveryPage {
             5,
             84,
         ))
-        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `tool-${item.key}`))
+
         .onTouch((event: TouchEvent): void => this.interaction.touch(`tool-${item.key}`, event))
         .onClick((): void => {
             this.interaction.activate(`tool-${item.key}`);
@@ -388,7 +388,7 @@ export struct DiscoveryPage {
             5,
             84,
         ))
-        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `tool-${item.key}`))
+
         .onTouch((event: TouchEvent): void => this.interaction.touch(`tool-${item.key}`, event))
         .onClick((): void => {
             this.interaction.activate(`tool-${item.key}`);

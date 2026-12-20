@@ -4,7 +4,7 @@ import { HdsNavigationMenuItemOptions, hdsEffect } from '@kit.UIDesignKit';
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
 import { BrowserStatus } from '../../components/discovery/BrowserControls';
 import { AppIcon } from '../../components/apps/AppIcon';
@@ -226,7 +226,7 @@ export struct InviteDetailPage {
                                     y: this.interaction.pressedKey === 'join-test' ? 0.97 : 1 })
                                 .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'join-test',
                                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                                .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'join-test'))
+
                                 .onTouch((event: TouchEvent): void => this.interaction.touch('join-test', event))
                                 .onClick((): void => {
                                     this.interaction.activate('join-test');

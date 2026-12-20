@@ -4,7 +4,7 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import { common, Want } from '@kit.AbilityKit';
 import { vibration } from '../../utils/device/vibration';
 import { showToastSafely } from '../../ui/feedback/safeUi';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { cancelStaggerEnterAnimation, startStaggerEnterAnimation } from '../../ui/animation/motion';
 
 @Component
@@ -48,7 +48,6 @@ export struct ContactPanel {
         .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
         .visualEffect(pressVisualEffect(
             this.pressedItem === title, hdsEffect.PointLightIlluminatedType.BORDER, 6, 100))
-        .compositingFilter(pressLightFieldFilter(this.pressedItem === title))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) this.updatePressed(title, true);
             else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.updatePressed(title, false);
@@ -86,7 +85,6 @@ export struct ContactPanel {
             .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
             .visualEffect(pressVisualEffect(
                 this.pressedItem === 'sponsor', hdsEffect.PointLightIlluminatedType.BORDER, 6, 100))
-            .compositingFilter(pressLightFieldFilter(this.pressedItem === 'sponsor'))
             .onTouch((event: TouchEvent): void => {
                 if (event.type === TouchType.Down) this.updatePressed('sponsor', true);
                 else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {

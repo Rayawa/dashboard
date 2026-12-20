@@ -1,3 +1,4 @@
+import { showAppEntryActions } from '../../ui/interaction/AppEntryActions';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle, DiscoverySelectStyle } from '../../ui/theme/DiscoveryTheme';
 import { AppIcon } from '../apps/AppIcon';
@@ -7,7 +8,7 @@ import { fetchDownloadGrowth } from '../../services/api/MarketApi';
 import { formatExactCount } from '../../utils/format/format';
 import type { BaseAPIResponse, DownloadGrowthApp } from '../../models/types';
 import { cancelStaggerEnterAnimation, contentEnterTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { vibration } from '../../utils/device/vibration';
 
 @Component
@@ -93,7 +94,6 @@ export struct DownloadGrowthSection {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'period',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'period'))
                     .onTouch((event: TouchEvent): void => this.updatePressed('period', event))
                     .onSelect((index: number): void => {
                         this.vibrate();
@@ -120,7 +120,6 @@ export struct DownloadGrowthSection {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'retry',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'retry'))
                         .onTouch((event: TouchEvent): void => this.updatePressed('retry', event))
                         .onClick((): void => { this.vibrate(); this.load(true); })
                 }.width('100%')
@@ -155,8 +154,11 @@ export struct DownloadGrowthSection {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === `growth-${app.app_id}`,
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 4, 72))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === `growth-${app.app_id}`))
                     .onTouch((event: TouchEvent): void => this.updatePressed(`growth-${app.app_id}`, event))
+                    .gesture(LongPressGesture().onAction((): void => {
+                        showAppEntryActions(this.getUIContext(), { appId: app.app_id, packageName: app.pkg_name,
+                            name: app.name, iconUrl: '' });
+                    }))
                     .onClick((): void => {
                         this.vibrate();
                         openDiscoveryApp(this.pageStack, { appId: app.app_id, packageName: app.pkg_name });

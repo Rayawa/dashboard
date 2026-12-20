@@ -1,3 +1,4 @@
+import { appEntry } from '../../ui/interaction/AppEntryActions';
 import { AppIdentity } from '../../components/detail/AppIdentity';
 import { AppDescription } from '../../components/detail/AppDescription';
 import { PerformanceTrace } from '../../utils/diagnostics/PerformanceTrace';
@@ -49,7 +50,7 @@ import {
     contentEnterTransition,
     startStaggerEnterAnimation,
 } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { WebShareManager } from '../../services/sharing/shareControl';
 import { vibration } from '../../utils/device/vibration';
 import {
@@ -415,8 +416,7 @@ export struct AppDetailPage {
         this.savedToken++;
         const next = !this.saved;
         try {
-            await saveCollectedApp({ appId: this.app.app_id, packageName: this.app.pkg_name,
-                name: this.app.name, iconUrl: this.app.icon_url }, next);
+            await saveCollectedApp(appEntry(this.app), next);
             if (this.active) {
                 this.saved = next;
                 showToastSafely(this.prompt, next ? '收藏成功' : '取消收藏');
@@ -499,7 +499,6 @@ export struct AppDetailPage {
                 .animation({ duration: 120, curve: Curve.EaseOut })
                 .visualEffect(pressVisualEffect(this.pressedAction === 'market',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                .compositingFilter(pressLightFieldFilter(this.pressedAction === 'market'))
                 .onTouch((event: TouchEvent): void => {
                     if (event.type === TouchType.Down) this.pressedAction = 'market';
                     else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
@@ -523,7 +522,6 @@ export struct AppDetailPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedAction === 'privacy',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedAction === 'privacy'))
                     .onTouch((event: TouchEvent): void => {
                         if (event.type === TouchType.Down) this.pressedAction = 'privacy';
                         else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
@@ -548,7 +546,7 @@ export struct AppDetailPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedAction === 'miaomiao-privacy',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedAction === 'miaomiao-privacy'))
+
                     .onTouch((event: TouchEvent): void => {
                         if (event.type === TouchType.Down) this.pressedAction = 'miaomiao-privacy';
                         else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
@@ -574,7 +572,7 @@ export struct AppDetailPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedAction === 'miaomiao-info',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedAction === 'miaomiao-info'))
+
                     .onTouch((event: TouchEvent): void => {
                         if (event.type === TouchType.Down) this.pressedAction = 'miaomiao-info';
                         else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {

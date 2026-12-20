@@ -1,3 +1,4 @@
+import { showAppEntryActions } from '../../ui/interaction/AppEntryActions';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
 import { AppIcon } from '../apps/AppIcon';
@@ -6,7 +7,7 @@ import { hdsEffect } from '@kit.UIDesignKit';
 import { formatExactCount } from '../../utils/format/format';
 import type { DailyMaxDownloadApp, DeveloperRankingEntry } from '../../models/types';
 import { cancelStaggerEnterAnimation, contentEnterTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { vibration } from '../../utils/device/vibration';
 
 @Component
@@ -76,10 +77,12 @@ export struct HomeRankings {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedItem === `app-${app.report_date}-${app.app_id}`,
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(
-                        this.pressedItem === `app-${app.report_date}-${app.app_id}`))
                     .onTouch((event: TouchEvent): void =>
                         this.updatePressed(`app-${app.report_date}-${app.app_id}`, event))
+                    .gesture(LongPressGesture().onAction((): void => {
+                        showAppEntryActions(this.getUIContext(), { appId: app.app_id, packageName: app.pkg_name,
+                            name: app.app_name, iconUrl: '' });
+                    }))
                     .onClick((): void => {
                         if (this.vibrationLevel > 0) vibration.dotVibration();
                         this.onOpenApp(app);
@@ -129,8 +132,6 @@ export struct HomeRankings {
                     .visualEffect(pressVisualEffect(
                         this.pressedItem === `developer-${developer.developerId}`,
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(
-                        this.pressedItem === `developer-${developer.developerId}`))
                     .onTouch((event: TouchEvent): void =>
                         this.updatePressed(`developer-${developer.developerId}`, event))
                     .onClick((): void => {

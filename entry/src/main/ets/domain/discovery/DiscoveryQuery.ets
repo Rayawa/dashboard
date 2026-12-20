@@ -10,10 +10,15 @@ export const DISCOVERY_PRESETS: DiscoveryPreset[] = [
     { key: 'pc', title: '电脑应用' },
 ];
 
-export function collectionExpression(target: AppCollectionTarget): CollectionSearchExpression {
+export function collectionExpression(target: AppCollectionTarget, keyword: string = ''): CollectionSearchExpression {
     const conditions: (SearchCondition | CollectionSearchExpression)[] = [];
     if (target.developerId) conditions.push({ key: 'dev_id', op: 'eq', value: target.developerId });
     else if (target.developerName) conditions.push({ key: 'developer_name', op: 'eq', value: target.developerName });
+    if ((target.developerId || target.developerName) && keyword.trim()) {
+        const pattern = `%${keyword.trim().replace(/[\\%_]/g, '\\$&')}%`;
+        conditions.push({ or: [{ key: 'name', op: 'i_like', value: pattern },
+            { key: 'pkg_name', op: 'i_like', value: pattern }] });
+    }
     if (target.category) conditions.push({ key: 'kind_name', op: 'eq', value: target.category });
     // 后端细分赛道将空标签回退为分类名，跳转时保持同一口径。
     if (target.segment) {

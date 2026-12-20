@@ -66,13 +66,9 @@ export struct HomeReputationCard {
                         openMarketRanking(this.pageStack, { kind: 'reputation', days: 1 });
                     }).accessibilityText('查看完整口碑榜')
             }.width('100%')
-            Text(`近 1 天 · 样本加权 · 10 个净样本起${this.payload?.report_date ? ' · ' + this.payload.report_date : ''}`)
-                .fontSize(12).fontColor($r('app.color.v3_text_secondary')).width('100%')
-            if (this.payload) {
-                if (this.payload.data_stale) {
-                    Text('服务端旧数据，更新时间见完整榜单。')
-                        .fontSize(12).fontColor($r('app.color.v3_accent_orange')).width('100%')
-                }
+            if (this.payload?.data_stale) {
+                Text('服务端旧数据，更新时间见完整榜单。')
+                    .fontSize(12).fontColor($r('app.color.v3_accent_orange')).width('100%')
             }
             BrowserStatus({ loading: this.loading, error: this.error, stale: this.stale,
                 empty: !this.payload || this.payload.items.length === 0, emptyText: '该报告日暂无达到门槛的口碑榜数据',
@@ -80,7 +76,8 @@ export struct HomeReputationCard {
             if (this.payload) {
                 ForEach(this.payload.items.slice(0, 3), (item: ReputationItem, index: number) => {
                     AppSummaryRow({ compact: true, enterOrder: index, appId: item.app_id, packageName: item.pkg_name,
-                        iconUrl: item.icon_url, name: `${index + 1}. ${item.name}`,
+                        iconUrl: item.icon_url, appName: item.name, developerName: item.developer_name,
+                        category: item.kind_name, name: `${index + 1}. ${item.name}`,
                         subtitle: reputationSummary(item), subtitleMaxLines: 1, value: `${formatScore(item.weighted_score)}\n加权得分`,
                         onOpen: (): void => {
                             openDiscoveryApp(this.pageStack, { appId: item.app_id, packageName: item.pkg_name });

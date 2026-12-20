@@ -9,7 +9,7 @@ import { BrowserStatus } from '../../components/discovery/BrowserControls';
 import { PermissionsCard } from '../../components/discovery/PermissionsCard';
 import { AppIcon } from '../../components/apps/AppIcon';
 import { ScreenshotCarousel } from '../../components/detail/ScreenshotCarousel';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { fetchWearableApp } from '../../services/api/MiaomiaoApi';
 import { formatBytes, formatSdkVersion } from '../../utils/format/format';
@@ -190,7 +190,7 @@ export struct WearableQueryPage {
                         y: this.interaction.pressedKey === 'wear-query' ? 0.97 : 1 })
                     .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'wear-query',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'wear-query'))
+
                     .onTouch((event: TouchEvent): void => this.interaction.touch('wear-query', event))
                     .onClick((): void => { this.interaction.activate('wear-query'); this.query(true); })
                     .accessibilityText('查询穿戴应用信息')

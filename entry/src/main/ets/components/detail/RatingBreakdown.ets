@@ -2,7 +2,7 @@ import { hdsEffect } from '@kit.UIDesignKit';
 import { formatExactCount } from '../../utils/format/format';
 import type { MarketApp } from '../../models/types';
 import { cancelStaggerEnterAnimation, contentEnterTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 
 interface StarCount {
     star: number;
@@ -73,7 +73,6 @@ export struct RatingBreakdown {
                 .animation({ duration: 120, curve: Curve.EaseOut })
                 .visualEffect(pressVisualEffect(this.pressedStar === item.star,
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 4, 72))
-                .compositingFilter(pressLightFieldFilter(this.pressedStar === item.star))
                 .onTouch((event: TouchEvent): void => {
                     if (event.type === TouchType.Down) this.pressedStar = item.star;
                     else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressedStar = 0;

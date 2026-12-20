@@ -7,7 +7,7 @@ import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
 import { BrowserStatus } from '../../components/discovery/BrowserControls';
 import { PermissionsCard } from '../../components/discovery/PermissionsCard';
 import { AppIcon } from '../../components/apps/AppIcon';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { fetchAppPrivacy } from '../../services/api/MiaomiaoApi';
 import type {
@@ -220,7 +220,7 @@ export struct PrivacyQueryPage {
                         y: this.interaction.pressedKey === 'privacy-query' ? 0.97 : 1 })
                     .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'privacy-query',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'privacy-query'))
+
                     .onTouch((event: TouchEvent): void => this.interaction.touch('privacy-query', event))
                     .onClick((): void => { this.interaction.activate('privacy-query'); this.query(true); })
                     .accessibilityText('查询应用隐私信息')

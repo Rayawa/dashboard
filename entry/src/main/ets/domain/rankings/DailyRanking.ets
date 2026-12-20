@@ -1,6 +1,6 @@
 import type { DailyMaxDownloadApp } from '../../models/types';
 
-/** 每个应用仅保留最近一次最高记录；先去重，再截取首页摘要或分页。 */
+/** 每个应用仅保留最近一次最高记录；首页摘要在去重后截取。 */
 export function latestDailyMaxRecords(records: DailyMaxDownloadApp[], limit?: number): DailyMaxDownloadApp[] {
     const sorted = records.slice().sort((a: DailyMaxDownloadApp, b: DailyMaxDownloadApp): number =>
         b.report_date.localeCompare(a.report_date) || b.download_count - a.download_count);

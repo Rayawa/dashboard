@@ -8,7 +8,7 @@ import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
 import { BrowserStatus } from '../../components/discovery/BrowserControls';
 import { PermissionsCard } from '../../components/discovery/PermissionsCard';
 import { AppIcon } from '../../components/apps/AppIcon';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { openDiscoveryApp } from '../../ui/navigation/discoveryNavigation';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { fetchLiveAppInfo } from '../../services/api/MiaomiaoApi';
@@ -152,7 +152,7 @@ export struct LiveAppInfoPage {
                             y: this.interaction.pressedKey === 'open-app-detail' ? 0.97 : 1 })
                         .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'open-app-detail',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'open-app-detail'))
+
                         .onTouch((event: TouchEvent): void => this.interaction.touch('open-app-detail', event))
                         .onClick((): void => {
                             this.interaction.activate('open-app-detail');
@@ -206,7 +206,7 @@ export struct LiveAppInfoPage {
                         y: this.interaction.pressedKey === 'info-query' ? 0.97 : 1 })
                     .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'info-query',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'info-query'))
+
                     .onTouch((event: TouchEvent): void => this.interaction.touch('info-query', event))
                     .onClick((): void => { this.interaction.activate('info-query'); this.query(true); })
                     .accessibilityText('查询实时应用元数据')

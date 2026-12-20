@@ -41,11 +41,6 @@
       "buildFunction": "TopicsPageBuilder"
     },
     {
-      "name": "CollectionManagementPage",
-      "pageSourceFile": "src/main/ets/pages/collection/CollectionManagementPage.ets",
-      "buildFunction": "CollectionManagementPageBuilder"
-    },
-    {
       "name": "InviteRecordsPage",
       "pageSourceFile": "src/main/ets/pages/discovery/InviteRecordsPage.ets",
       "buildFunction": "InviteRecordsPageBuilder"

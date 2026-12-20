@@ -1,8 +1,9 @@
+import { DiscoveryGrid } from '../../components/discovery/DiscoveryGrid';
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { HdsNavigationMenuItemOptions } from '@kit.UIDesignKit';
 import { collectionStarIcon } from '../../ui/icons/collectionIcon';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
-import { appCollectionSubtitle } from '../../domain/apps/AppListPresentation';
+import { appCollectionSubtitle, appCollectionValue } from '../../domain/apps/AppListPresentation';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { openDiscoveryApp } from '../../ui/navigation/discoveryNavigation';
 import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
@@ -12,7 +13,6 @@ import { fetchAppsQuery } from '../../services/api/MarketApi';
 import { collectionExpression, collectionSort } from '../../domain/discovery/DiscoveryQuery';
 import { getLocalCollection, saveFollowedDeveloper } from '../../services/storage/storage';
 import { DISCOVERY_PAGE_SIZE } from '../../config/constants';
-import { formatCount } from '../../utils/format/format';
 import type { AppCollectionTarget, MarketApp, FollowedDeveloper } from '../../models/types';
 
 @Builder
@@ -32,6 +32,10 @@ export struct AppCollectionPage {
     @State private sortIndex: number = 0;
     @State private followed: boolean = false;
     @State private saving: boolean = false;
+    @State private searchOpen: boolean = false;
+    @State private searchText: string = '';
+    @State private keyword: string = '';
+    private developerAppCount?: number;
     private token: number = 0;
     private requestScope: RequestScope = new RequestScope();
     @State private initialized: boolean = false;
@@ -77,13 +81,19 @@ export struct AppCollectionPage {
         try {
             const result = await fetchAppsQuery({
                 page: this.page, pageSize: DISCOVERY_PAGE_SIZE, sort: this.sorts[this.sortIndex], desc: true, force,
-            }, collectionExpression(this.target), this.requestScope);
+            }, collectionExpression(this.target, this.keyword), this.requestScope);
             if (token !== this.token) return;
             if (!result.data.success || !result.data.data) throw new Error('应用列表暂不可用');
-            this.apps = result.data.data.data;
             this.total = result.data.data.total_count;
+            if (this.target.developerId && !this.keyword) this.developerAppCount = this.total;
+            const lastPage = Math.max(1, Math.ceil(this.total / DISCOVERY_PAGE_SIZE));
+            if (this.page > lastPage) {
+                this.page = lastPage;
+                await this.load(false);
+                return;
+            }
+            this.apps = result.data.data.data;
             this.stale = result.stale;
-
         } catch (error) {
             if (token === this.token) this.error = (error as Error).message;
         } finally {
@@ -96,7 +106,7 @@ export struct AppCollectionPage {
         const next = !this.followed;
         try {
             await saveFollowedDeveloper({ developerId: this.target.developerId,
-                developerName: this.target.developerName || this.target.title }, next);
+                developerName: this.target.developerName || this.target.title, appCount: this.developerAppCount }, next);
             if (this.alive) {
                 this.followed = next;
                 showToastSafely(this.getUIContext().getPromptAction(), next ? '收藏成功' : '取消收藏');
@@ -121,24 +131,53 @@ export struct AppCollectionPage {
             this.sortIndex = result.index; this.page = 1; this.load(false);
         } catch (_) { /* 取消排序菜单时保留当前条件。 */ }
     }
+    private setKeyword(value: string): void {
+        const keyword = value.trim();
+        if (keyword === this.keyword) return;
+        this.interaction.activate('search');
+        this.keyword = keyword;
+        this.page = 1;
+        this.total = 0;
+        this.load(false);
+    }
+
     private titleMenus(): HdsNavigationMenuItemOptions[] {
-        const items: HdsNavigationMenuItemOptions[] = [
-            { content: { label: '筛选与排序', icon: $r('sys.symbol.sort'),
-                action: (): void => { this.chooseSort(); } } },
-            { content: { label: '刷新应用列表', icon: $r('sys.symbol.arrow_clockwise'), isEnabled: !this.loading,
-                action: (): void => { this.interaction.activate('refresh'); this.load(true); } } },
-        ];
-        if (this.target.developerId) items.unshift({ content: {
-            label: this.followed ? '取消收藏开发者' : '收藏开发者',
-            icon: collectionStarIcon(this.followed),
-            isEnabled: !this.saving,
-            action: (): void => { this.interaction.activate('follow'); this.follow(); },
-        } });
-        return items;
+        const sort: HdsNavigationMenuItemOptions = {
+            content: { label: '排序', icon: $r('sys.symbol.slider_horizontal_2_square'),
+                action: (): void => { this.chooseSort(); } },
+        };
+        if (!(this.target.developerId || this.target.developerName)) {
+            return [sort, { content: { label: '刷新应用列表', icon: $r('sys.symbol.arrow_clockwise'),
+                isEnabled: !this.loading, action: (): void => {
+                    this.interaction.activate('refresh');
+                    this.load(true);
+                } } }];
+        }
+        return [{ content: { label: '搜索本开发者的应用', icon: $r('sys.media.ohos_ic_public_search_filled'),
+            action: (): void => {
+                this.interaction.activate('search');
+                this.searchOpen = !this.searchOpen;
+                if (!this.searchOpen) {
+                    this.searchText = '';
+                    this.setKeyword('');
+                }
+            } } },
+        { content: { label: this.followed ? '取消收藏开发者' : '收藏开发者', icon: collectionStarIcon(this.followed),
+            isEnabled: !this.saving && !!this.target.developerId,
+            action: (): void => { this.interaction.activate('follow'); this.follow(); } } }, sort];
     }
     @Builder
     private content(): void {
         Column({ space: 12 }) {
+            if (this.searchOpen) {
+                Search({ value: this.searchText, placeholder: '搜索本开发者的应用名称或包名' })
+                    .width('100%').searchButton('搜索')
+                    .onChange((value: string): void => {
+                        this.searchText = value;
+                        if (!value.trim()) this.setKeyword('');
+                    })
+                    .onSubmit((value: string): void => this.setKeyword(value))
+            }
             if (this.target.preset === 'rated') {
                 Text('评分至少 4.5，且至少有 100 条评分').fontSize(13).fontColor($r('app.color.v3_text_secondary'))
             }
@@ -148,23 +187,35 @@ export struct AppCollectionPage {
             }
             BrowserStatus({ enterSpeed: 2, loading: this.loading || !this.initialized, error: this.error, stale: this.stale,
                 empty: this.initialized && this.apps.length === 0, onRetry: (): void => { this.load(true); } })
-            ForEach(this.apps, (app: MarketApp, index: number) => {
-                AppSummaryRow({ enterSpeed: 2, enterOrder: index, appId: app.app_id, packageName: app.pkg_name, name: app.name, iconUrl: app.icon_url,
-                    subtitle: appCollectionSubtitle(app, this.target),
-                    value: `${formatCount(app.download_count)} 次`,
-                    onOpen: (): void => {
-                        openDiscoveryApp(this.pageStack,
-                            { appId: app.app_id, packageName: app.pkg_name, previewApp: app });
-                    },
-                })
-            }, (app: MarketApp) => app.app_id)
+            DiscoveryGrid({ content: (): void => { this.rows(); } })
             BrowserPagination({ enterSpeed: 2, page: this.page, total: this.total, pageSize: DISCOVERY_PAGE_SIZE,
-                loading: this.loading, onPage: (page: number): void => { this.page = page; this.load(false); } })
+                loading: this.loading, allowJump: !!(this.target.developerId || this.target.developerName), onPage: (page: number): void => { this.page = page; this.load(false); } })
         }.width('100%')
     }
+    @Builder
+    private rows(): void {
+        ForEach(this.apps, (app: MarketApp, index: number) => {
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: index, appId: app.app_id, packageName: app.pkg_name,
+                    name: app.name, iconUrl: app.icon_url, developerName: app.developer_name, category: app.kind_name,
+                    subtitle: appCollectionSubtitle(app, this.target), value: appCollectionValue(app, this.target),
+                    onOpen: (): void => {
+                        openDiscoveryApp(this.pageStack, { appId: app.app_id, packageName: app.pkg_name, previewApp: app });
+                    },
+                })
+            }
+        }, (app: MarketApp) => app.app_id)
+    }
+
     build() {
-        MarketPageFrame({ resetKey: `${this.page}-${this.sortIndex}`, title: this.target.title, subtitle: `按${this.sortOptions[this.sortIndex].value}排序`, busy: this.loading || this.saving,
+        MarketPageFrame({ resetKey: `${this.page}-${this.sortIndex}-${this.keyword}`, title: this.target.title, subtitle: `按${this.sortOptions[this.sortIndex].value}排序`, busy: this.loading || this.saving,
             menuProvider: (_busy: boolean): HdsNavigationMenuItemOptions[] => this.titleMenus(), content: (): void => { this.content(); },
+            onRefresh: this.target.developerId || this.target.developerName ? async (): Promise<void> => {
+                if (!this.loading) {
+                    this.interaction.activate('refresh');
+                    await this.load(true);
+                }
+            } : undefined,
             onShown: (): void => this.shown() })
     }
 }

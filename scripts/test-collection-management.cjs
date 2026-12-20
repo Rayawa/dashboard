@@ -36,7 +36,7 @@ function storage() {
   });
   return { api, writes: () => writes, snapshot: () => JSON.parse(raw), fail: value => { fail = value; } };
 }
-const pageSource = fs.readFileSync(path.join(source, 'pages/collection/CollectionManagementPage.ets'), 'utf8');
+const pageSource = fs.readFileSync(path.join(source, 'pages/main/CollectionPage.ets'), 'utf8');
 function page(dialogIndex = 1, failing = false) {
   const methods = ['busy', 'count', 'currentIds', 'selectedIds', 'select', 'selectAll', 'load', 'removeSelected'].map(name => {
     const match = new RegExp(`private (?:async )?${name}\\(`).exec(pageSource);
@@ -75,6 +75,27 @@ test('batch removal preserves concurrent saves through the shared queue', async 
     state.api.saveFollowedDeveloper(developer('new'), true)]);
   assert.deepEqual(state.snapshot().apps.map(item => item.appId), ['new', 'b']);
   assert.deepEqual(state.snapshot().developers.map(item => item.developerId), ['new', 'a', 'd']);
+});
+test('drag sorting persists each category independently and preserves concurrent additions and removals', async () => {
+  const state = storage();
+  await Promise.all([
+    state.api.saveCollectedApp(app('new'), true),
+    state.api.reorderCollectedItems(['b', 'a'], false),
+    state.api.removeCollectedItems([], ['a']),
+    state.api.reorderCollectedItems(['d', 'a'], true),
+  ]);
+  assert.deepEqual(state.snapshot().apps.map(item => item.appId), ['new', 'b', 'a']);
+  assert.deepEqual(state.snapshot().developers.map(item => item.developerId), ['d']);
+  const saved = await state.api.getLocalCollection();
+  assert.equal(saved.apps[1].name, 'b');
+});
+test('developer counts update without moving the developer or changing the app collection', async () => {
+  const state = storage();
+  await state.api.updateFollowedDeveloperCount('d', 12);
+  const saved = await state.api.getLocalCollection();
+  assert.deepEqual(Array.from(saved.developers, item => item.developerId), ['a', 'd']);
+  assert.equal(saved.developers[1].appCount, 12);
+  assert.equal(saved.apps.length, 2);
 });
 test('failed batch leaves persisted records intact and later writes recover', async () => {
   const state = storage(); state.fail(true);

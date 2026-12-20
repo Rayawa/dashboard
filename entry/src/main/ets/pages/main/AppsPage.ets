@@ -16,7 +16,7 @@ import {
     contentEnterTransition,
     startStaggerEnterAnimation,
 } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { vibration } from '../../utils/device/vibration';
 import { OverviewSection } from '../../components/charts/OverviewSection';
@@ -433,7 +433,6 @@ export struct AppsPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(
                         this.pressedControl === 'type', hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'type'))
                     .onTouch((event: TouchEvent): void => this.updateControlPress('type', event))
                     .onSelect((index: number) => {
                         this.vibrate();
@@ -453,7 +452,6 @@ export struct AppsPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'filter-kind',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'filter-kind'))
                     .onTouch((event: TouchEvent): void => this.updateControlPress('filter-kind', event))
                     .onSelect((index: number) => {
                         this.vibrate();
@@ -482,7 +480,6 @@ export struct AppsPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'apply-filter',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'apply-filter'))
                     .onTouch((event: TouchEvent): void => this.updateControlPress('apply-filter', event))
                     .onClick(() => this.applyFilter()).accessibilityText('应用筛选条件')
                 Button('清除', { stateEffect: false }).height(42).margin(4).fontColor($r('app.color.diff_content'))
@@ -494,7 +491,6 @@ export struct AppsPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'clear-filter',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'clear-filter'))
                     .onTouch((event: TouchEvent): void => this.updateControlPress('clear-filter', event))
                     .accessibilityText('清除全部筛选条件')
             }.width('100%')
@@ -506,7 +502,6 @@ export struct AppsPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(
                         this.pressedControl === 'sort', hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'sort'))
                     .onTouch((event: TouchEvent): void => this.updateControlPress('sort', event))
                     .onSelect((index: number) => {
                         this.vibrate();
@@ -523,7 +518,6 @@ export struct AppsPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'page-size',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'page-size'))
                     .onTouch((event: TouchEvent): void => this.updateControlPress('page-size', event))
                     .onSelect((index: number) => {
                         this.vibrate();
@@ -540,7 +534,6 @@ export struct AppsPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'sort-direction',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'sort-direction'))
                     .onTouch((event: TouchEvent): void => this.updateControlPress('sort-direction', event))
                     .onClick(() => {
                         this.vibrate();
@@ -560,7 +553,7 @@ export struct AppsPage {
                         y: this.advancedToggleInteraction.pressedKey === 'advanced' ? 0.97 : 1 })
                     .visualEffect(pressVisualEffect(this.advancedToggleInteraction.pressedKey === 'advanced',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                    .compositingFilter(pressLightFieldFilter(this.advancedToggleInteraction.pressedKey === 'advanced'))
+
                     .onTouch((event: TouchEvent): void => this.advancedToggleInteraction.touch('advanced', event))
                     .onClick(() => {
                         this.advancedToggleInteraction.activate('advanced');
@@ -594,7 +587,6 @@ export struct AppsPage {
                 .animation({ duration: 120, curve: Curve.EaseOut })
                 .visualEffect(pressVisualEffect(this.pressedControl === 'previous-page',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                .compositingFilter(pressLightFieldFilter(this.pressedControl === 'previous-page'))
                 .onTouch((event: TouchEvent): void => this.updateControlPress('previous-page', event))
                 .onClick(() => {
                     this.vibrate();
@@ -612,7 +604,6 @@ export struct AppsPage {
                 .animation({ duration: 120, curve: Curve.EaseOut })
                 .visualEffect(pressVisualEffect(this.pressedControl === 'next-page',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                .compositingFilter(pressLightFieldFilter(this.pressedControl === 'next-page'))
                 .onTouch((event: TouchEvent): void => this.updateControlPress('next-page', event))
                 .onClick(() => {
                     this.vibrate();
@@ -639,7 +630,6 @@ export struct AppsPage {
                 .animation({ duration: 120, curve: Curve.EaseOut })
                 .visualEffect(pressVisualEffect(this.pressedControl === 'jump',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                .compositingFilter(pressLightFieldFilter(this.pressedControl === 'jump'))
                 .onTouch((event: TouchEvent): void => this.updateControlPress('jump', event))
                 .onClick(() => { this.vibrate(); this.jump(); }).accessibilityText('跳转到指定页')
         }.width('100%').padding({ bottom: 110 }).accessibilityText('应用列表分页控件')

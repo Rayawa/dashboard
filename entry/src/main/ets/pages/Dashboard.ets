@@ -4,7 +4,6 @@ import lazy { AppCollectionPage } from './discovery/AppCollectionPage';
 import lazy { TopicsPage } from './discovery/TopicsPage';
 import lazy { CollectionPage } from './main/CollectionPage';
 import lazy { DiscoveryPage } from './main/DiscoveryPage';
-import lazy { CollectionManagementPage } from './collection/CollectionManagementPage';
 import lazy { InviteRecordsPage } from './discovery/InviteRecordsPage';
 import lazy { InviteDetailPage } from './discovery/InviteDetailPage';
 import lazy { PrivacyQueryPage } from './discovery/PrivacyQueryPage';
@@ -16,7 +15,6 @@ import {
   ROUTE_RANKINGS,
   ROUTE_APP_COLLECTION,
   ROUTE_TOPICS,
-  ROUTE_COLLECTION_MANAGEMENT,
   ROUTE_INVITE_RECORDS,
   ROUTE_INVITE_DETAIL,
   ROUTE_PRIVACY_QUERY,
@@ -116,6 +114,7 @@ struct Dashboard {
     @State private appsSearchCommandVersion: number = 0;
     @State private appsSearchOpen: boolean = false;
     @State private appsViewIndexes: number[] = [0];
+    @State private managingCollection: boolean = false;
     @State private collectionViewIndexes: number[] = [0];
     @State private appsSearchCloseVersion: number = 0;
     private hasReportedTelemetry: boolean = false;
@@ -205,7 +204,7 @@ struct Dashboard {
     }
 
     private mainTitle(): string {
-        return this.mainTabs[this.selectedIndex]?.label ?? '首页';
+        return this.mainTabs[this.selectedIndex - MAIN_TAB_HOME]?.label ?? '首页';
     }
 
     private vibrate(): void {
@@ -249,18 +248,6 @@ struct Dashboard {
                     },
                 },
             ];
-        }
-        if (this.selectedIndex === MAIN_TAB_COLLECTION) {
-            return [{ content: {
-                label: '管理收藏', icon: $r('sys.symbol.slider_horizontal_2_square'), isEnabled: true,
-                action: (): void => {
-                    this.vibrate();
-                    pushPathSafely(this.pageStack, ROUTE_COLLECTION_MANAGEMENT, this.collectionViewIndexes[0] ?? 0);
-                },
-            } }];
-        }
-        if (this.selectedIndex === MAIN_TAB_DISCOVERY) {
-            return [];
         }
         if (this.selectedIndex === MAIN_TAB_APPS) {
             return [{
@@ -362,6 +349,11 @@ struct Dashboard {
             this.preventWarningDismiss();
             return true;
         }
+        if (this.selectedIndex === MAIN_TAB_COLLECTION && this.managingCollection) {
+            vibration.backVibration();
+            this.managingCollection = false;
+            return true;
+        }
         if (this.appsSearchOpen) {
             vibration.backVibration();
             this.appsSearchCloseVersion++;
@@ -378,8 +370,6 @@ struct Dashboard {
             AppCollectionPage({ target: param as AppCollectionTarget })
         } else if (name === ROUTE_TOPICS) {
             TopicsPage({ target: param as TopicTarget })
-        } else if (name === ROUTE_COLLECTION_MANAGEMENT) {
-            CollectionManagementPage({ initialIndex: param as number })
         } else if (name === ROUTE_INVITE_RECORDS) {
             InviteRecordsPage({ target: param as InviteRecordsTarget })
         } else if (name === ROUTE_INVITE_DETAIL) {
@@ -429,11 +419,12 @@ struct Dashboard {
         TabContent() {
             CollectionPage({
                 selectedIndexes: $collectionViewIndexes,
+                managing: $managingCollection,
                 active: this.applicationActive && this.mainVisible && this.selectedIndex === MAIN_TAB_COLLECTION,
                 scrollToTopVersion: this.mainActionIndex === MAIN_TAB_COLLECTION ? this.mainActionVersion : 0,
             })
         }
-        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_COLLECTION]))
+        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_COLLECTION - MAIN_TAB_HOME]))
         .accessibilityText('收藏标签页')
 
         TabContent() {
@@ -459,7 +450,7 @@ struct Dashboard {
                 onOpenAppDetail: (target: AppRouteTarget): void => this.openAppDetail(target),
             })
         }
-        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_APPS]))
+        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_APPS - MAIN_TAB_HOME]))
         .accessibilityText('详情标签页')
 
         TabContent() {
@@ -472,11 +463,12 @@ struct Dashboard {
                 },
             })
         }
-        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_MY]))
+        .tabBar(this.mainTabStyle(this.mainTabs[MAIN_TAB_MY - MAIN_TAB_HOME]))
         .accessibilityText('我的标签页')
     }
 
-    private onMainTabChanged(index: number): void {
+    private onMainTabChanged(tabIndex: number): void {
+        const index = tabIndex + MAIN_TAB_HOME;
         this.selectedIndex = index;
         setMainTab(index);
         const continuation = getContinuationState();
@@ -492,13 +484,13 @@ struct Dashboard {
     private mainTabsView(): void {
         // distributionOSApiVersion 6.1.0 对应 HarmonyOS API 23。
         if (deviceInfo.distributionOSApiVersion >= 60100) {
-            HdsTabs({ controller: this.tabsController, index: this.selectedIndex }) {
+            HdsTabs({ controller: this.tabsController, index: this.selectedIndex - MAIN_TAB_HOME }) {
                 this.mainTabContents()
             }
             .barPosition(BarPosition.End)
-            .barWidth(320)
+            .barWidth(280)
             // API 23+ 缓存最近切换页面，并使用系统浮动材质底栏。
-            .cachedMaxCount(5, TabsCacheMode.CACHE_LATEST_SWITCHED)
+            .cachedMaxCount(4, TabsCacheMode.CACHE_LATEST_SWITCHED)
             .scrollable(false)
             .vertical(false)
             .barOverlap(true)
@@ -512,22 +504,22 @@ struct Dashboard {
                     materialLevel: this.immersiveMaterialLevel,
                 },
             })
-            .onTabBarClick((index: number) => this.handleTabBarClick(index))
+            .onTabBarClick((index: number) => this.handleTabBarClick(index + MAIN_TAB_HOME))
             .onChange((index: number) => this.onMainTabChanged(index))
             .accessibilityText('主界面五个标签页，依次为首页、收藏、发现、详情和我的')
         } else {
-            HdsTabs({ controller: this.tabsController, index: this.selectedIndex }) {
+            HdsTabs({ controller: this.tabsController, index: this.selectedIndex - MAIN_TAB_HOME }) {
                 this.mainTabContents()
             }
             .barPosition(BarPosition.End)
-            .barWidth(320)
+            .barWidth(280)
             .scrollable(false)
             .vertical(false)
             .barOverlap(true)
             .blurStrategy(BlurStrategy.ENABLE)
             .barBackgroundColor($r('app.color.v3_surface'))
             .barBackgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-            .onTabBarClick((index: number) => this.handleTabBarClick(index))
+            .onTabBarClick((index: number) => this.handleTabBarClick(index + MAIN_TAB_HOME))
             .onChange((index: number) => this.onMainTabChanged(index))
             .accessibilityText('主界面五个标签页，依次为首页、收藏、发现、详情和我的')
         }

@@ -229,7 +229,6 @@ export const SUBMIT_PLATFORM: string = `ray_dashboard/${APP_VERSION}-${deviceInf
 export const ROUTE_RANKINGS = 'MarketRankingsPage';
 export const ROUTE_APP_COLLECTION = 'AppCollectionPage';
 export const ROUTE_TOPICS = 'TopicsPage';
-export const ROUTE_COLLECTION_MANAGEMENT = 'CollectionManagementPage';
 export const ROUTE_INVITE_RECORDS = 'InviteRecordsPage';
 export const ROUTE_INVITE_DETAIL = 'InviteDetailPage';
 export const ROUTE_PRIVACY_QUERY = 'PrivacyQueryPage';

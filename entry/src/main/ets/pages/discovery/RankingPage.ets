@@ -1,10 +1,11 @@
+import { DiscoveryGrid } from '../../components/discovery/DiscoveryGrid';
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { HdsNavigationMenuItemOptions } from '@kit.UIDesignKit';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle, DiscoverySelectStyle, DiscoveryToggleStyle } from '../../ui/theme/DiscoveryTheme';
 import { AdvancedSearchPanel } from '../../components/apps/AdvancedSearchPanel';
 import { DOWNLOAD_GROWTH_SEARCH_FIELDS, validateDownloadGrowthConditions } from '../../domain/search/SearchExpression';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { hdsEffect } from '@kit.UIDesignKit';
 import { reputationSubtitle, reputationValue } from '../../domain/rankings/ReputationPresentation';
 import { latestDailyMaxRecords } from '../../domain/rankings/DailyRanking';
@@ -40,6 +41,11 @@ import type {
     AppCollectionTarget
 } from '../../models/types';
 
+interface RankedReputationApp {
+    item: ReputationItem;
+    rank: number;
+}
+
 @Builder
 export function MarketRankingsPageBuilder() { RankingPage() }
 
@@ -67,7 +73,9 @@ export struct RankingPage {
     @State private growthFilterInitialized: boolean = false;
     @State private growthExpression: SearchExpression | undefined = undefined;
     @State private growthFilterFailed: boolean = false;
-    @State private reputation: ReputationItem[] = [];
+    @State private reputation: RankedReputationApp[] = [];
+    @State private searchOpen: boolean = false;
+    @State private searchText: string = '';
     @State private reputationInfo: ReputationPayload | undefined = undefined;
     @State private reputationCategories: ReputationCategory[] = [];
     @State private categoryIndex: number = 0;
@@ -128,7 +136,9 @@ export struct RankingPage {
                 if (token !== this.token) return;
                 if (!result.data.success || !result.data.data) throw new Error('口碑榜暂不可用');
                 const payload = result.data.data;
-                this.reputation = payload.items; this.reputationInfo = payload;
+                this.reputation = payload.items.map((item: ReputationItem, index: number): RankedReputationApp =>
+                    ({ item, rank: index + 1 }));
+                this.reputationInfo = payload;
                 this.total = payload.items.length; this.stale = result.stale;
                 // 保留选中的分类；窗口改变时 controls 会显式重置分类。
                 if (this.categoryIndex === 0) this.reputationCategories = payload.categories;
@@ -164,9 +174,7 @@ export struct RankingPage {
                 const result = await fetchDailyMaxDownloads(force, this.requestScope);
                 if (token !== this.token) return;
                 if (!result.data.success) throw new Error('每日记录暂不可用');
-                const records = latestDailyMaxRecords(result.data.data || []);
-                this.total = records.length;
-                this.daily = records.slice((this.page - 1) * DISCOVERY_PAGE_SIZE, this.page * DISCOVERY_PAGE_SIZE);
+                this.daily = latestDailyMaxRecords(result.data.data || []);
                 this.stale = result.stale;
             } else {
                 const result = await fetchCategoryGrowth({ kind, days: this.days[this.period],
@@ -184,7 +192,7 @@ export struct RankingPage {
     }
     private empty(): boolean {
         return this.apps.length + this.growth.length + this.ratings.length + this.daily.length +
-            this.developers.length + this.categories.length + this.reputation.length === 0;
+            this.developers.length + this.categories.length + this.filteredReputation().length === 0;
     }
     private applyGrowthFilter(expression: SearchExpression): void {
         this.growthExpression = expression;
@@ -196,6 +204,31 @@ export struct RankingPage {
         this.growthExpression = undefined;
         this.growthFilterFailed = false;
         this.reset();
+    }
+    private filteredReputation(): RankedReputationApp[] {
+        const keyword = this.searchText.trim().toLowerCase();
+        if (!keyword) return this.reputation;
+        return this.reputation.filter((entry: RankedReputationApp) => {
+            const app = entry.item;
+            return app.name?.toLowerCase().includes(keyword) || app.pkg_name?.toLowerCase().includes(keyword);
+        });
+    }
+    private titleMenus(): HdsNavigationMenuItemOptions[] {
+        const menus: HdsNavigationMenuItemOptions[] = [
+            { content: { label: '筛选排行榜', icon: $r('sys.symbol.slider_horizontal_2_square'),
+                action: (): void => { this.interaction.activate('filter'); this.showFilters = true; } } },
+            { content: { label: '刷新排行榜', icon: $r('sys.symbol.arrow_clockwise'), isEnabled: !this.loading,
+                action: (): void => { this.interaction.activate('refresh'); this.load(true); } } },
+        ];
+        if (this.kind() === 'reputation') {
+            menus.unshift({ content: { label: '搜索口碑榜', icon: $r('sys.media.ohos_ic_public_search_filled'),
+                action: (): void => {
+                    this.interaction.activate('search');
+                    this.searchOpen = !this.searchOpen;
+                    if (!this.searchOpen) this.searchText = '';
+                } } });
+        }
+        return menus;
     }
     private openApp(appId: string, packageName: string): void {
         openDiscoveryApp(this.pageStack, { appId, packageName });
@@ -292,7 +325,7 @@ export struct RankingPage {
                             y: this.interaction.pressedKey === 'growth-adv' ? 0.97 : 1 })
                         .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'growth-adv',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'growth-adv'))
+
                         .onTouch((event: TouchEvent): void => this.interaction.touch('growth-adv', event))
                         .onClick((): void => {
                             this.interaction.activate('growth-adv');
@@ -346,45 +379,63 @@ export struct RankingPage {
     }
     @Builder
     private rows(): void {
-        ForEach(this.reputation, (item: ReputationItem, i: number) => {
-            AppSummaryRow({ enterSpeed: 2, enterOrder: i, name: `${i + 1}. ${item.name}`, appId: item.app_id, packageName: item.pkg_name,
-                iconUrl: item.icon_url, subtitle: reputationSubtitle(item), subtitleMaxLines: 8,
-                value: reputationValue(item),
-                onOpen: (): void => this.openApp(item.app_id, item.pkg_name) })
-        }, (item: ReputationItem) => item.app_id)
+        ForEach(this.filteredReputation(), (entry: RankedReputationApp, i: number) => {
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: i, name: `${entry.rank}. ${entry.item.name}`,
+                    appId: entry.item.app_id, packageName: entry.item.pkg_name, appName: entry.item.name,
+                    developerName: entry.item.developer_name, category: entry.item.kind_name,
+                    iconUrl: entry.item.icon_url, subtitle: reputationSubtitle(entry.item), subtitleMaxLines: 8,
+                    value: reputationValue(entry.item),
+                    onOpen: (): void => this.openApp(entry.item.app_id, entry.item.pkg_name) })
+            }
+        }, (entry: RankedReputationApp) => entry.item.app_id)
         ForEach(this.apps, (app: MarketApp, i: number) => {
-            AppSummaryRow({ enterSpeed: 2, enterOrder: i, name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${app.name}`,
-                appId: app.app_id, packageName: app.pkg_name, iconUrl: app.icon_url, subtitle: app.developer_name, value: `${formatCount(app.download_count)} 次`,
-                onOpen: (): void => this.openApp(app.app_id, app.pkg_name) })
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: i, name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${app.name}`,
+                    appId: app.app_id, packageName: app.pkg_name, iconUrl: app.icon_url, appName: app.name,
+                    developerName: app.developer_name, category: app.kind_name, subtitle: app.developer_name, value: `${formatCount(app.download_count)} 次`,
+                    onOpen: (): void => this.openApp(app.app_id, app.pkg_name) })
+            }
         }, (app: MarketApp) => app.app_id)
         ForEach(this.growth, (app: DownloadGrowthApp, i: number) => {
-            AppSummaryRow({ enterSpeed: 2, enterOrder: i, appId: app.app_id, packageName: app.pkg_name, name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${app.name}`,
-                subtitle: `${app.prior_period_date} → ${app.current_period_date}\n累计 ${formatCount(app.current_download_count)} 次`,
-                value: `+${formatCount(app.download_increment)}`,
-                onOpen: (): void => this.openApp(app.app_id, app.pkg_name) })
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: i, appId: app.app_id, packageName: app.pkg_name, name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${app.name}`,
+                    appName: app.name, subtitle: `${app.prior_period_date} → ${app.current_period_date}\n累计 ${formatCount(app.current_download_count)} 次`,
+                    value: `+${formatCount(app.download_increment)}`,
+                    onOpen: (): void => this.openApp(app.app_id, app.pkg_name) })
+            }
         }, (app: DownloadGrowthApp) => app.app_id)
         ForEach(this.ratings, (app: RatingRankingApp, i: number) => {
-            AppSummaryRow({ enterSpeed: 2, enterOrder: i, appId: app.app_id, packageName: app.pkg_name, iconUrl: app.icon_url,
-                name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${app.name}`,
-                subtitle: `${app.developer_name || '未知开发者'} · ${app.total_star_rating_count ?? 0} 条评分`,
-                value: app.average_rating !== null && app.average_rating.trim() !== '' ? `${formatScore(Number(app.average_rating))} 分` : '-',
-                onOpen: (): void => this.openApp(app.app_id, app.pkg_name) })
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: i, appId: app.app_id, packageName: app.pkg_name, iconUrl: app.icon_url,
+                    name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${app.name}`,
+                    appName: app.name, developerName: app.developer_name,
+                    subtitle: `${app.developer_name || '未知开发者'} · ${app.total_star_rating_count ?? 0} 条评分`,
+                    value: app.average_rating !== null && app.average_rating.trim() !== '' ? `${formatScore(Number(app.average_rating))} 分` : '-',
+                    onOpen: (): void => this.openApp(app.app_id, app.pkg_name) })
+            }
         }, (app: RatingRankingApp) => app.app_id)
         ForEach(this.daily, (app: DailyMaxDownloadApp, i: number) => {
-            AppSummaryRow({ enterSpeed: 2, enterOrder: i, appId: app.app_id, packageName: app.pkg_name, name: app.app_name, subtitle: `最近记录：${app.report_date}`,
-                value: `${formatCount(app.download_count)} 次`, onOpen: (): void => this.openApp(app.app_id, app.pkg_name) })
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: i, appId: app.app_id, packageName: app.pkg_name, name: app.app_name, subtitle: `最近记录：${app.report_date}`,
+                    value: `${formatCount(app.download_count)} 次`, onOpen: (): void => this.openApp(app.app_id, app.pkg_name) })
+            }
         }, (app: DailyMaxDownloadApp) => `${app.report_date}-${app.app_id}`)
         ForEach(this.developers, (developer: DeveloperRankingEntry, i: number) => {
-            AppSummaryRow({ enterSpeed: 2, enterOrder: i, showIcon: false, name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${developer.developerName}`,
-                value: `${developer.appCount} 款`, onOpen: (): void => {
-                    openAppCollection(this.pageStack, { title: developer.developerName,
-                        developerId: developer.developerId, developerName: developer.developerName });
-                } })
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: i, showIcon: false, name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${developer.developerName}`,
+                    value: `${developer.appCount} 款`, onOpen: (): void => {
+                        openAppCollection(this.pageStack, { title: developer.developerName,
+                            developerId: developer.developerId, developerName: developer.developerName });
+                    } })
+            }
         }, (developer: DeveloperRankingEntry) => `${developer.developerId}-${developer.developerName}`)
         ForEach(this.categories, (item: CategoryGrowth, i: number) => {
-            AppSummaryRow({ enterSpeed: 2, enterOrder: i, showIcon: false, name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${item.segment_name || item.kind_name}`,
-                subtitle: `${item.kind_name} · ${item.app_count} 款 · ${item.growing_app_pct}% 应用增长\n${item.no_baseline_apps} 款无基线`,
-                value: `+${formatCount(item.downloads_increase)}`, onOpen: (): void => this.openCategory(item) })
+            GridCol() {
+                AppSummaryRow({ enterSpeed: 2, enterOrder: i, showIcon: false, name: `${(this.page - 1) * DISCOVERY_PAGE_SIZE + i + 1}. ${item.segment_name || item.kind_name}`,
+                    subtitle: `${item.kind_name} · ${item.app_count} 款 · ${item.growing_app_pct}% 应用增长\n${item.no_baseline_apps} 款无基线`,
+                    value: `+${formatCount(item.downloads_increase)}`, onOpen: (): void => this.openCategory(item) })
+            }
         }, (item: CategoryGrowth) => `${item.kind_id}-${item.segment_name || ''}`)
     }
     @Builder
@@ -413,11 +464,14 @@ export struct RankingPage {
                     Text('服务端旧数据').fontSize(12).fontColor($r('app.color.v3_accent_orange')).width('100%')
                 }
             }
-            BrowserStatus({ enterSpeed: 2, loading: this.loading || !this.initialized, error: this.error, stale: this.stale,
-                empty: this.initialized && this.empty(),
-                emptyText: '当前条件暂无可用数据', onRetry: (): void => { this.load(true); } })
-            this.rows()
-            if (this.kind() !== 'reputation') {
+            if (this.kind() === 'reputation' && this.searchOpen) {
+                Search({ value: this.searchText, placeholder: '搜索当前榜单的应用名称或包名' })
+                    .width('100%').onChange((value: string): void => { this.searchText = value; })
+            }
+            BrowserStatus({ enterSpeed: 2, loading: this.loading || !this.initialized, error: this.error, stale: this.stale, empty: this.initialized && this.empty(),
+                emptyText: this.kind() === 'reputation' && this.searchText.trim() ? '未找到匹配的应用' : '当前条件暂无可用数据', onRetry: (): void => { this.load(true); } })
+            DiscoveryGrid({ content: (): void => { this.rows(); } })
+            if (this.kind() !== 'reputation' && this.kind() !== 'daily') {
                 BrowserPagination({ enterSpeed: 2, page: this.page, total: this.total, pageSize: DISCOVERY_PAGE_SIZE,
                     loading: this.loading, onPage: (page: number): void => { this.page = page; this.load(false); } })
             }
@@ -443,12 +497,7 @@ export struct RankingPage {
     }
     build() {
         MarketPageFrame({ resetKey: `${this.index}-${this.period}-${this.excludeHuawei}-${this.excludeAtomic}-${this.sampleIndex}-${this.sortIndex}-${this.categoryIndex}-${this.page}`, title: this.pageTitle(), subtitle: this.filterSummary(),
-            busy: this.loading, menuProvider: (_busy: boolean): HdsNavigationMenuItemOptions[] => [
-                { content: { label: '筛选排行榜', icon: $r('sys.symbol.funnel'),
-                    action: (): void => { this.interaction.activate('filter'); this.showFilters = true; } } },
-                { content: { label: '刷新排行榜', icon: $r('sys.symbol.arrow_clockwise'), isEnabled: !this.loading,
-                    action: (): void => { this.interaction.activate('refresh'); this.load(true); } } },
-            ], content: (): void => { this.content(); }, onShown: (): void => this.shown() })
+            busy: this.loading, menuProvider: (_busy: boolean): HdsNavigationMenuItemOptions[] => this.titleMenus(), content: (): void => { this.content(); }, onShown: (): void => this.shown() })
             .bindSheet($$this.showFilters, this.filtersSheet(), {
                 title: { title: '筛选排行榜' }, height: SheetSize.LARGE,
                 detents: [SheetSize.MEDIUM, SheetSize.LARGE], showClose: true, dragBar: true,

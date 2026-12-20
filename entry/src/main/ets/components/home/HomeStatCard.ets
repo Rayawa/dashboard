@@ -1,8 +1,9 @@
+import { vibration } from '../../utils/device/vibration';
 import type { HomeStat } from '../../models/homeTypes';
 import { RollingNumber } from './RollingNumber';
 import { curves } from '@kit.ArkUI';
 import { hdsEffect } from '@kit.UIDesignKit';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 
 @Component
 export struct HomeStatCard {
@@ -34,7 +35,6 @@ export struct HomeStatCard {
         .scale({ x: this.pressed ? 0.985 : 1, y: this.pressed ? 0.985 : 1 })
         .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
         .visualEffect(pressVisualEffect(this.pressed, hdsEffect.PointLightIlluminatedType.BORDER))
-        .compositingFilter(pressLightFieldFilter(this.pressed))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) {
                 this.pressed = true;
@@ -43,7 +43,7 @@ export struct HomeStatCard {
             }
         })
         .accessibilityGroup(true)
-        .onClick((): void => this.onOpen())
+        .onClick((): void => { vibration.dotVibration(); this.onOpen(); })
         .accessibilityText(`${this.stat.label}，${this.stat.value}，点击查看全部`)
     }
 }

@@ -24,7 +24,7 @@ import {
     contentEnterTransition,
     startStaggerEnterAnimation,
 } from '../../ui/animation/motion';
-import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressVisualEffect } from '../../ui/theme/visualEffects';
 import { scrollByAxis } from '../../ui/interaction/scroll';
 import { vibration } from '../../utils/device/vibration';
 import { getDeviceName } from '../../services/storage/storage';
@@ -293,7 +293,6 @@ export struct HomePage {
             .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
             .visualEffect(pressVisualEffect(
                 this.displayCardPressed === 'total', hdsEffect.PointLightIlluminatedType.BORDER))
-            .compositingFilter(pressLightFieldFilter(this.displayCardPressed === 'total'))
             .onTouch((event: TouchEvent): void => {
                 if (event.type === TouchType.Down) this.displayCardPressed = 'total';
                 else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.displayCardPressed = '';

@@ -9,7 +9,7 @@ import { OVERVIEW_COLLAPSED_SDK_COUNT, MIN_PRESS_FEEDBACK_MS } from '../../confi
 import { hdsEffect } from '@kit.UIDesignKit';
 import { getContinuationState, setContinuationOverviewState } from '../../state/appState';
 import { fetchApiHistory, fetchRatingDistribution, fetchSdkDistribution } from '../../services/api/MarketApi';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
 import { AdvancedSearchPanel } from '../apps/AdvancedSearchPanel';
@@ -301,7 +301,6 @@ export struct OverviewSection {
                             .visualEffect(pressVisualEffect(
                                 this.pressedControl === label,
                                 hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                            .compositingFilter(pressLightFieldFilter(this.pressedControl === label))
                             .onTouch((event: TouchEvent): void => {
                                 if (event.type === TouchType.Down) this.beginControlPress(label);
                                 else if (event.type === TouchType.Up) {
@@ -352,7 +351,6 @@ export struct OverviewSection {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'sdk-expand',
                             hdsEffect.PointLightIlluminatedType.BORDER, 5, 84))
-                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'sdk-expand'))
                         .onTouch((event: TouchEvent): void => {
                             if (event.type === TouchType.Down) this.beginControlPress('sdk-expand');
                             else if (event.type === TouchType.Up) {
@@ -509,7 +507,7 @@ export struct OverviewSection {
                             y: this.filterInteraction.pressedKey === 'chart-filter' ? 0.97 : 1 })
                         .visualEffect(pressVisualEffect(this.filterInteraction.pressedKey === 'chart-filter',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                        .compositingFilter(pressLightFieldFilter(this.filterInteraction.pressedKey === 'chart-filter'))
+
                         .onTouch((event: TouchEvent): void => this.filterInteraction.touch('chart-filter', event))
                         .onClick((): void => {
                             this.filterInteraction.activate('chart-filter');

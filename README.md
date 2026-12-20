@@ -14,13 +14,13 @@ Dashboard is a native client for `harmony_get_market`. It queries public applica
 - Devices: phone, tablet, 2in1
 - Current development branch: `v3.0.0(20)`
 
-## 3.0.0 Interface Structure
+## Interface Structure
 
 Main pages use `HdsNavigation`; subpages use `HdsNavDestination`. Five primary pages are linked through fixed-title `HdsTabs`, with a system floating-material bottom bar:
 
-1. **S Site**: ArkWeb warms and caches after the main UI appears during idle time. It supports sharing the current page, tap-to-share and air transfer. An independent web viewport keeps the site's floating details within the visible area.
-2. **Home**: explicitly shows total applications = apps + atomic services. Wide layouts put information, status and recently indexed items side by side.
-3. **Collections**: between Home and Details, with app/developer segments. A title-bar management page supports selection across categories and batch removal.
+1. **Home**: explicitly shows total applications = apps + atomic services. Wide layouts put information, status and recently indexed items side by side.
+2. **Collections**: between Home and Details, with app/developer segments. Swipe to remove a favorite or long-press for selection, batch removal, and drag sorting. Pinch to switch between two, three, and four columns.
+3. **Discovery**: browse rankings, topics, invitation tests, developer lists, and application query tools.
 4. **Details**: a fixed Overview/Table selector in the title bar. Search opens through shared-element animation; the table supports type/field filters, sorting and pagination.
 5. **My**: AppIcon, Chinese/English names, settings, additional features and version/copyright/registration information. The tutorial entry exists only here instead of duplicating a title-bar action. Contact uses a half-modal page dismissible by tapping the overlay.
 
@@ -34,7 +34,7 @@ Details include an application summary, compact icon/text information, screensho
 
 Cross-device continuation saves the selected main tab, detail subview, native detail target and scroll position. The destination restores `pages/Dashboard`, then navigates to the corresponding tab/detail position. Only versions 3.0.0+ support continuation to avoid incompatible state formats.
 
-Home and Details support pull-to-refresh. The Details search button remains fixed in the title bar and uses the same advanced materials as other navigation pages. S Site reads the current ArkWeb address for system sharing, tap-to-share and air transfer. When an in-page detail overlay is open, system back/swipe dismisses it first. Selecting the S Site tab again returns to its home page.
+The Details search button remains fixed in the title bar. Developer lists support pull-to-refresh, search within the developer’s apps, and page jumps. S Site is available under My → Friend Links.
 
 ## 3.2.0
 
@@ -76,8 +76,8 @@ My → Settings saves username, vibration strength, lighting effects and immersi
 
 - Submissions include the username; if blank, the device name is used.
 - Haptics offer Off, Dynamic and Firm levels; the setting is hidden without vibration hardware.
-- Lighting offers Dim, Bright and Highlight. Highlight requires API 24 HDR composition; API 23 or devices without global HDR safely fall back to Bright.
-- The manifest declares network, network-status, HDR brightness, gesture-detection and vibration permissions. Optional capabilities have unavailable-device fallbacks.
+- Press lighting retains the Dim and Bright levels. A previously saved Highlight level falls back to Bright.
+- The manifest declares network, network-status, gesture-detection and vibration permissions. Optional capabilities have unavailable-device fallbacks.
 
 ## Responsive Layout and Accessibility
 
@@ -112,8 +112,7 @@ entry/src/main/ets/
 ├── abilities/
 ├── pages/
 │   ├── Dashboard.ets
-│   ├── main/          SStationPage, HomePage, CollectionPage, AppsPage, MyPage
-│   ├── collection/    CollectionManagementPage
+│   ├── main/          HomePage, CollectionPage, AppsPage, MyPage
 │   ├── search/
 │   ├── detail/
 │   ├── discovery/
@@ -163,11 +162,11 @@ Backend runtime routes are authoritative. See `API.md`, `API_DOCS.md` and `/open
 2. Install HarmonyOS SDK 26.0.0 and retain API 20 minimum compatibility when building.
 3. Check that signing paths refer to valid local files. Another developer's absolute paths cannot be used directly.
 4. Build and validate on phone, tablet or 2in1 devices/emulators.
-5. Focus on weak-network fallback, cache clearing, light/dark modes, 600/840vp breakpoints, the single share entry, three sharing modes for S Site/details, continuation positions, table scrolling/page jumps and accessibility announcements.
+5. Focus on weak-network fallback, cache clearing, light/dark modes, 600/840vp breakpoints, the single share entry, sharing from app details and friend links, continuation positions, table scrolling/page jumps and accessibility announcements.
 
 Before release, verify installation, startup, main tabs, web pages, sharing and continuation on target devices from API 20 through API 26.
 6. Check haptic preferences, blocked initial-notice dismissal with long vibration, normal later dismissal and the tablet Contact sheet's overlay interception/outside-tap dismissal.
-7. Check setting visibility, fallbacks and Highlight messages both with and without HDR/vibration hardware.
+7. Check setting visibility and fallbacks on devices with and without vibration hardware.
 
 ## Privacy and Notes
 

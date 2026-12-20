@@ -3,7 +3,7 @@ import { HdsNavigationMenuItemOptions, hdsEffect } from '@kit.UIDesignKit';
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle, DiscoverySelectStyle } from '../../ui/theme/DiscoveryTheme';
-import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
 import { BrowserPagination, BrowserStatus } from '../../components/discovery/BrowserControls';
 import { AppIcon } from '../../components/apps/AppIcon';
@@ -258,7 +258,7 @@ export struct InviteRecordsPage {
             y: this.interaction.pressedKey === `invite-${item.task_id}` ? 0.985 : 1 })
         .visualEffect(pressVisualEffect(this.interaction.pressedKey === `invite-${item.task_id}`,
             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `invite-${item.task_id}`))
+
         .onTouch((event: TouchEvent): void => this.interaction.touch(`invite-${item.task_id}`, event))
         .onClick((): void => {
             this.interaction.activate(`invite-${item.task_id}`);
@@ -372,7 +372,7 @@ export struct InviteRecordsPage {
                             y: this.interaction.pressedKey === 'submit-go' ? 0.97 : 1 })
                         .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'submit-go',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
-                        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'submit-go'))
+
                         .onTouch((event: TouchEvent): void => this.interaction.touch('submit-go', event))
                         .onClick((): void => { this.interaction.activate('submit-go'); this.handleSubmit(); })
                         .accessibilityText('解析并投稿收录邀测任务')
