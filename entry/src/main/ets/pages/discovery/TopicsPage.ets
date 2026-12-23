@@ -3,7 +3,7 @@ import { RequestScope } from '../../services/cache/CachedRequest';
 import { HdsNavigationMenuItemOptions, hdsEffect } from '@kit.UIDesignKit';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
-import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { extractTopicId } from '../../domain/search/TopicInput';
 import { openDiscoveryApp, openMarketTopic } from '../../ui/navigation/discoveryNavigation';
 import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
@@ -184,6 +184,7 @@ export struct TopicsPage {
                     y: this.interaction.pressedKey === 'submit-topic-go' ? 0.98 : 1 })
                 .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'submit-topic-go',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'submit-topic-go'))
 
                 .onTouch((event: TouchEvent): void => this.interaction.touch('submit-topic-go', event))
                 .onClick((): void => {

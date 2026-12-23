@@ -37,13 +37,13 @@ function storage() {
   return { api, writes: () => writes, snapshot: () => JSON.parse(raw), fail: value => { fail = value; } };
 }
 const pageSource = fs.readFileSync(path.join(source, 'pages/main/CollectionPage.ets'), 'utf8');
-function page(dialogIndex = 1, failing = false) {
+function page(dialogIndex = 1, failing = false, sourceText = pageSource) {
   const methods = ['busy', 'count', 'currentIds', 'selectedIds', 'select', 'selectAll', 'load', 'removeSelected'].map(name => {
-    const match = new RegExp(`private (?:async )?${name}\\(`).exec(pageSource);
+    const match = new RegExp(`private (?:async )?${name}\\(`).exec(sourceText);
     assert.ok(match, `Missing method ${name}`);
-    const start = pageSource.indexOf('{', match.index); let depth = 1, end = start + 1;
-    while (depth) { if (pageSource[end] === '{') depth++; if (pageSource[end] === '}') depth--; end++; }
-    return pageSource.slice(match.index, end);
+    const start = sourceText.indexOf('{', match.index); let depth = 1, end = start + 1;
+    while (depth) { if (sourceText[end] === '{') depth++; if (sourceText[end] === '}') depth--; end++; }
+    return sourceText.slice(match.index, end);
   }).join('\n');
   const calls = [], toasts = [];
   const Page = compile(`export class Page { ${methods} }`, {
@@ -129,6 +129,25 @@ test('failed removal retains selections for retry and releases busy state', asyn
   const { value, toasts } = page(1, true); value.selectedApps = ['a'];
   await value.removeSelected(); assert.equal(value.count(), 1); assert.equal(value.saving, false);
   assert.equal(value.confirming, false); assert.deepEqual(toasts, ['取消收藏失败，请重试']);
+});
+test('dedicated collection manager keeps independent selections and batch removal', async () => {
+  const manager = fs.readFileSync(path.join(source, 'pages/collection/CollectionManagementPage.ets'), 'utf8');
+  const { value, calls } = page(1, false, manager);
+  value.select('a'); value.selectedIndexes = [1]; value.select('d');
+  await value.removeSelected();
+  assert.deepEqual(calls, [{ apps: ['a'], developers: ['d'] }]);
+  assert.equal(value.count(), 0);
+});
+test('collection categories and update logs use the same bounded empty-state illustration', () => {
+  const empty = fs.readFileSync(path.join(source, 'components/common/EmptyState.ets'), 'utf8');
+  const logs = fs.readFileSync(path.join(source, 'pages/settings/AppLogPage.ets'), 'utf8');
+  const manager = fs.readFileSync(path.join(source, 'pages/collection/CollectionManagementPage.ets'), 'utf8');
+  assert.match(empty, /Image\(\$r\('app\.media\.empty'\)\)[\s\S]*?\.constraintSize\(\{ maxWidth: 320, maxHeight: 240 \}\)/);
+  assert.match(empty, /\.aspectRatio\(4 \/ 3\)/);
+  for (const text of [pageSource, manager]) {
+    assert.match(text, /EmptyState\(\{ message: this\.selectedIndexes\[0\] === 1 \? '暂无收藏的开发者' : '暂无收藏的应用'/);
+  }
+  assert.match(logs, /EmptyState\(\{ message: '暂无符合条件的日志'/);
 });
 (async () => {
   for (const { name, action } of tests) { await action(); console.log(`PASS ${name}`); }

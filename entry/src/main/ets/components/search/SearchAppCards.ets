@@ -3,11 +3,12 @@ import type { MarketApp } from '../../models/types';
 import { curves } from '@kit.ArkUI';
 import { hdsEffect } from '@kit.UIDesignKit';
 import { formatDateTime, formatDownloadCount } from '../../utils/format/format';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 
 @Component
 export struct SearchRecommendationCard {
     @Prop app: MarketApp = {} as MarketApp;
+    @Prop cardWidth: Length = '100%';
     onOpen: (app: MarketApp) => void = (_app: MarketApp): void => {};
     @State private pressed: boolean = false;
 
@@ -28,15 +29,15 @@ export struct SearchRecommendationCard {
                 .fontColor($r('app.color.v3_text_secondary')).maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
-        .width('48%').height(104).padding({ top: 12, bottom: 10 }).borderRadius(14)
+        .width(this.cardWidth).height(104).padding({ top: 12, bottom: 10, left: 8, right: 8 }).borderRadius(14)
         .backgroundColor($r('app.color.v3_surface'))
         .border({ width: 1, color: $r('app.color.nd_card_border') })
-        .margin({ bottom: 10 })
         .scale({ x: this.pressed ? 0.97 : 1,
             y: this.pressed ? 0.97 : 1 })
         .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
         .visualEffect(pressVisualEffect(this.pressed,
             hdsEffect.PointLightIlluminatedType.BORDER))
+        .compositingFilter(pressLightFieldFilter(this.pressed))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) this.pressed = true;
             else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressed = false;
@@ -88,6 +89,7 @@ export struct SearchResultCard {
         .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
         .visualEffect(pressVisualEffect(this.pressed,
             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT))
+        .compositingFilter(pressLightFieldFilter(this.pressed))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) this.pressed = true;
             else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressed = false;

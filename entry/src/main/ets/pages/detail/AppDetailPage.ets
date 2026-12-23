@@ -50,7 +50,7 @@ import {
     contentEnterTransition,
     startStaggerEnterAnimation,
 } from '../../ui/animation/motion';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { WebShareManager } from '../../services/sharing/shareControl';
 import { vibration } from '../../utils/device/vibration';
 import {
@@ -499,6 +499,7 @@ export struct AppDetailPage {
                 .animation({ duration: 120, curve: Curve.EaseOut })
                 .visualEffect(pressVisualEffect(this.pressedAction === 'market',
                     hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                .compositingFilter(pressLightFieldFilter(this.pressedAction === 'market'))
                 .onTouch((event: TouchEvent): void => {
                     if (event.type === TouchType.Down) this.pressedAction = 'market';
                     else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
@@ -522,6 +523,7 @@ export struct AppDetailPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedAction === 'privacy',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(this.pressedAction === 'privacy'))
                     .onTouch((event: TouchEvent): void => {
                         if (event.type === TouchType.Down) this.pressedAction = 'privacy';
                         else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
@@ -546,6 +548,7 @@ export struct AppDetailPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedAction === 'miaomiao-privacy',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(this.pressedAction === 'miaomiao-privacy'))
 
                     .onTouch((event: TouchEvent): void => {
                         if (event.type === TouchType.Down) this.pressedAction = 'miaomiao-privacy';
@@ -572,6 +575,7 @@ export struct AppDetailPage {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedAction === 'miaomiao-info',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(this.pressedAction === 'miaomiao-info'))
 
                     .onTouch((event: TouchEvent): void => {
                         if (event.type === TouchType.Down) this.pressedAction = 'miaomiao-info';

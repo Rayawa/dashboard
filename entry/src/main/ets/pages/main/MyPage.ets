@@ -8,6 +8,7 @@ import {
     APP_VERSION,
     CONTENT_MAX_WIDTH,
     CONTINUATION_ROUTE_MAIN,
+    DEVELOPER_OPTIONS_PASSWORD,
     LIST_ITEM_DIVIDER_HORIZONTAL_MARGIN,
     LIST_ITEM_PREFIX_MARGIN,
     LIST_ITEM_SUFFIX_MARGIN,
@@ -113,6 +114,9 @@ export struct MyPage {
     private scroller: Scroller = new Scroller();
     @StorageLink('vibrationLevel') private vibrationLevel: number = 1;
     @State private versionTapCount: number = 0;
+    @State private showDeveloperPasswordSheet: boolean = false;
+    @State private developerPasswordInput: string = '';
+    @State private developerPasswordError: string = '';
     @State private contentWidth: number = 0;
     @State private animStep: number = 0;
     private versionTapTimer: number = -1;
@@ -274,12 +278,83 @@ export struct MyPage {
         }
         if (this.versionTapCount >= 10) {
             this.versionTapCount = 0;
-            this.pushPage(ROUTE_DEVELOPER);
+            this.developerPasswordInput = '';
+            this.developerPasswordError = '';
+            this.showDeveloperPasswordSheet = true;
             return;
         }
         this.versionTapTimer = setTimeout((): void => {
             this.versionTapCount = 0;
         }, 2500);
+    }
+
+    private verifyDeveloperPassword(): void {
+        const password = this.developerPasswordInput.trim();
+        if (password.length === 0) {
+            this.developerPasswordError = '请输入密码';
+            return;
+        }
+        if (password !== DEVELOPER_OPTIONS_PASSWORD) {
+            this.developerPasswordError = '密码错误，请重试';
+            return;
+        }
+        this.showDeveloperPasswordSheet = false;
+        this.developerPasswordInput = '';
+        this.developerPasswordError = '';
+        this.pushPage(ROUTE_DEVELOPER);
+    }
+
+    @Builder
+    private developerPasswordSheet(): void {
+        Scroll() {
+            Column({ space: 14 }) {
+                Text('请输入密码以进入开发者选项。')
+                    .fontSize(13)
+                    .lineHeight(20)
+                    .fontColor($r('app.color.v3_text_secondary'))
+                    .width('100%')
+                TextInput({ text: this.developerPasswordInput, placeholder: '请输入开发者选项密码' })
+                    .type(InputType.Password)
+                    .enterKeyType(EnterKeyType.Done)
+                    .height(44)
+                    .width('100%')
+                    .fontSize(14)
+                    .borderRadius(12)
+                    .backgroundColor($r('app.color.v3_surface'))
+                    .border({ width: 1, color: $r('app.color.nd_card_border') })
+                    .onChange((value: string): void => {
+                        this.developerPasswordInput = value;
+                        this.developerPasswordError = '';
+                    })
+                    .onSubmit((): void => {
+                        this.vibrate();
+                        this.verifyDeveloperPassword();
+                    })
+                    .accessibilityText('开发者选项密码输入框')
+                if (this.developerPasswordError.length > 0) {
+                    Text(this.developerPasswordError)
+                        .fontSize(13)
+                        .fontColor($r('app.color.v3_accent_red'))
+                        .width('100%')
+                        .accessibilityText(this.developerPasswordError)
+                }
+                Button('验证并进入')
+                    .width('100%')
+                    .height(44)
+                    .borderRadius(12)
+                    .fontColor(Color.White)
+                    .backgroundColor($r('app.color.diff_content'))
+                    .onClick((): void => {
+                        this.vibrate();
+                        this.verifyDeveloperPassword();
+                    })
+                    .accessibilityText('验证密码并进入开发者选项')
+            }
+            .width('100%')
+            .padding({ left: 20, right: 20, top: 12, bottom: 24 })
+        }
+        .width('100%')
+        .scrollBar(BarState.Off)
     }
 
     private async openIcp(): Promise<void> {
@@ -592,6 +667,18 @@ export struct MyPage {
         })
         .onAppear(() => {
             if (this.active) this.startPageAnimationOnce();
+        })
+        .bindSheet($$this.showDeveloperPasswordSheet, this.developerPasswordSheet(), {
+            title: { title: '开发者选项验证' },
+            height: SheetSize.FIT_CONTENT,
+            preferType: SheetType.CENTER,
+            keyboardAvoidMode: SheetKeyboardAvoidMode.TRANSLATE_AND_RESIZE,
+            showClose: true,
+            dragBar: false,
+            maskColor: $r('app.color.v3_scrim'),
+            blurStyle: BlurStyle.COMPONENT_ULTRA_THICK,
+            scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+            backgroundColor: $r('app.color.background'),
         })
         .accessibilityText('我的与关于页面')
     }

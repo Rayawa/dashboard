@@ -8,7 +8,7 @@ import { fetchDownloadGrowth } from '../../services/api/MarketApi';
 import { formatExactCount } from '../../utils/format/format';
 import type { BaseAPIResponse, DownloadGrowthApp } from '../../models/types';
 import { cancelStaggerEnterAnimation, contentEnterTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { vibration } from '../../utils/device/vibration';
 
 @Component
@@ -22,6 +22,7 @@ export struct DownloadGrowthSection {
     @State private errorMessage: string = '';
     @State private pressedControl: string = '';
     @State private animStep: number = 0;
+    @State private contentWidth: number = 0;
     @StorageLink('vibrationLevel') private vibrationLevel: number = 1;
     private readonly periods: number[] = [1, 7, 30];
     private readonly periodOptions: SelectOption[] = [
@@ -78,6 +79,47 @@ export struct DownloadGrowthSection {
         }
     }
 
+    @Builder
+    private growthRow(app: DownloadGrowthApp, index: number): void {
+        Row({ space: 10 }) {
+            Text(String(index + 1)).width(24).fontSize(13).fontWeight(FontWeight.Bold)
+                .fontColor($r('app.color.diff_content')).textAlign(TextAlign.Center)
+            AppIcon({ appId: app.app_id, packageName: app.pkg_name })
+            Column({ space: 3 }) {
+                Text(app.name || '未知应用').fontSize(14).fontWeight(FontWeight.Medium)
+                    .fontColor($r('app.color.v3_text_primary')).maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                Text(`${app.prior_period_date} → ${app.current_period_date}`)
+                    .fontSize(11).fontColor($r('app.color.v3_text_secondary'))
+            }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+            Column({ space: 2 }) {
+                Text(`+${formatExactCount(app.download_increment)}`).fontSize(14).fontWeight(FontWeight.Bold)
+                    .fontColor($r('app.color.v3_accent_green'))
+                Text(formatExactCount(app.current_download_count)).fontSize(11)
+                    .fontColor($r('app.color.v3_text_secondary'))
+            }.alignItems(HorizontalAlign.End)
+        }
+        .width('100%').padding({ top: 8, bottom: 8 })
+        .borderRadius(10)
+        .scale({ x: this.pressedControl === `growth-${app.app_id}` ? 0.985 : 1,
+            y: this.pressedControl === `growth-${app.app_id}` ? 0.985 : 1 })
+        .animation({ duration: 120, curve: Curve.EaseOut })
+        .visualEffect(pressVisualEffect(this.pressedControl === `growth-${app.app_id}`,
+            hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 4, 72))
+        .compositingFilter(pressLightFieldFilter(this.pressedControl === `growth-${app.app_id}`))
+        .onTouch((event: TouchEvent): void => this.updatePressed(`growth-${app.app_id}`, event))
+        .gesture(LongPressGesture().onAction((): void => {
+            showAppEntryActions(this.getUIContext(), { appId: app.app_id, packageName: app.pkg_name,
+                name: app.name, iconUrl: '' });
+        }))
+        .onClick((): void => {
+            this.vibrate();
+            openDiscoveryApp(this.pageStack, { appId: app.app_id, packageName: app.pkg_name });
+        })
+        .transition(contentEnterTransition(6))
+        .accessibilityText(`第${index + 1}名，${app.name}，下载增长${app.download_increment}`)
+    }
+
     build() {
         Column({ space: 12 }) {
             Row({ space: 10 }) {
@@ -87,6 +129,14 @@ export struct DownloadGrowthSection {
                     Text('按快照周期对比下载量增量').fontSize(12)
                         .fontColor($r('app.color.v3_text_secondary'))
                 }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+                if (this.contentWidth >= 720) {
+                    Button('查看完整增长榜', { stateEffect: false }).attributeModifier(new DiscoveryButtonStyle(this.interaction.pressedKey === 'full-ranking'))
+                        .onTouch((event: TouchEvent): void => this.interaction.touch('full-ranking', event))
+                        .fontSize(13).onClick((): void => {
+                        this.interaction.activate('full-ranking');
+                        openMarketRanking(this.pageStack, { kind: 'growth' });
+                    })
+                }
                 Select(this.periodOptions).attributeModifier(new DiscoverySelectStyle()).selected(this.periodIndex).value(this.periodOptions[this.periodIndex].value)
                     .height(38).backgroundColor($r('app.color.v3_surface_alt'))
                     .scale({ x: this.pressedControl === 'period' ? 0.97 : 1,
@@ -94,6 +144,7 @@ export struct DownloadGrowthSection {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedControl === 'period',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(this.pressedControl === 'period'))
                     .onTouch((event: TouchEvent): void => this.updatePressed('period', event))
                     .onSelect((index: number): void => {
                         this.vibrate();
@@ -101,12 +152,14 @@ export struct DownloadGrowthSection {
                         this.load(false);
                     })
             }.width('100%')
-            Button('查看完整增长榜', { stateEffect: false }).attributeModifier(new DiscoveryButtonStyle(this.interaction.pressedKey === 'full-ranking'))
-                .onTouch((event: TouchEvent): void => this.interaction.touch('full-ranking', event))
-                .fontSize(13).onClick((): void => {
-                this.interaction.activate('full-ranking');
-                openMarketRanking(this.pageStack, { kind: 'growth' });
-            })
+            if (this.contentWidth < 720) {
+                Button('查看完整增长榜', { stateEffect: false }).attributeModifier(new DiscoveryButtonStyle(this.interaction.pressedKey === 'full-ranking'))
+                    .onTouch((event: TouchEvent): void => this.interaction.touch('full-ranking', event))
+                    .fontSize(13).onClick((): void => {
+                    this.interaction.activate('full-ranking');
+                    openMarketRanking(this.pageStack, { kind: 'growth' });
+                })
+            }
             if (this.loading && !this.loaded) {
                 LoadingProgress().width(30).height(30).color($r('app.color.diff_content')).margin(24)
             } else if (this.errorMessage.length > 0) {
@@ -120,6 +173,7 @@ export struct DownloadGrowthSection {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'retry',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'retry'))
                         .onTouch((event: TouchEvent): void => this.updatePressed('retry', event))
                         .onClick((): void => { this.vibrate(); this.load(true); })
                 }.width('100%')
@@ -127,44 +181,17 @@ export struct DownloadGrowthSection {
                 Text('当前周期暂无可比较的快照，数据生成后会自动显示')
                     .fontSize(13).fontColor($r('app.color.v3_text_secondary'))
                     .width('100%').padding({ top: 18, bottom: 18 })
+            } else if (this.contentWidth >= 720) {
+                GridRow({ columns: 2, gutter: { x: 16, y: 6 } }) {
+                    ForEach(this.apps, (app: DownloadGrowthApp, index: number) => {
+                        GridCol({ span: 1 }) {
+                            this.growthRow(app, index)
+                        }
+                    }, (app: DownloadGrowthApp) => `${app.app_id}-${app.current_period_date}`)
+                }.width('100%')
             } else {
                 ForEach(this.apps, (app: DownloadGrowthApp, index: number) => {
-                    Row({ space: 10 }) {
-                        Text(String(index + 1)).width(24).fontSize(13).fontWeight(FontWeight.Bold)
-                            .fontColor($r('app.color.diff_content')).textAlign(TextAlign.Center)
-                        AppIcon({ appId: app.app_id, packageName: app.pkg_name })
-                        Column({ space: 3 }) {
-                            Text(app.name || '未知应用').fontSize(14).fontWeight(FontWeight.Medium)
-                                .fontColor($r('app.color.v3_text_primary')).maxLines(1)
-                                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                            Text(`${app.prior_period_date} → ${app.current_period_date}`)
-                                .fontSize(11).fontColor($r('app.color.v3_text_secondary'))
-                        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-                        Column({ space: 2 }) {
-                            Text(`+${formatExactCount(app.download_increment)}`).fontSize(14).fontWeight(FontWeight.Bold)
-                                .fontColor($r('app.color.v3_accent_green'))
-                            Text(formatExactCount(app.current_download_count)).fontSize(11)
-                                .fontColor($r('app.color.v3_text_secondary'))
-                        }.alignItems(HorizontalAlign.End)
-                    }
-                    .width('100%').padding({ top: 8, bottom: 8 })
-                    .borderRadius(10)
-                    .scale({ x: this.pressedControl === `growth-${app.app_id}` ? 0.985 : 1,
-                        y: this.pressedControl === `growth-${app.app_id}` ? 0.985 : 1 })
-                    .animation({ duration: 120, curve: Curve.EaseOut })
-                    .visualEffect(pressVisualEffect(this.pressedControl === `growth-${app.app_id}`,
-                        hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 4, 72))
-                    .onTouch((event: TouchEvent): void => this.updatePressed(`growth-${app.app_id}`, event))
-                    .gesture(LongPressGesture().onAction((): void => {
-                        showAppEntryActions(this.getUIContext(), { appId: app.app_id, packageName: app.pkg_name,
-                            name: app.name, iconUrl: '' });
-                    }))
-                    .onClick((): void => {
-                        this.vibrate();
-                        openDiscoveryApp(this.pageStack, { appId: app.app_id, packageName: app.pkg_name });
-                    })
-                    .transition(contentEnterTransition(6))
-                    .accessibilityText(`第${index + 1}名，${app.name}，下载增长${app.download_increment}`)
+                    this.growthRow(app, index)
                 }, (app: DownloadGrowthApp) => `${app.app_id}-${app.current_period_date}`)
             }
         }
@@ -172,6 +199,7 @@ export struct DownloadGrowthSection {
         .border({ width: 1, color: $r('app.color.nd_card_border') })
         .opacity(this.animStep >= 1 ? 1 : 0)
         .translate({ y: this.animStep >= 1 ? 0 : 20 })
+        .onAreaChange((_old: Area, area: Area): void => { this.contentWidth = Number(area.width); })
         .onAppear((): void => {
             this.startEnterAnimation();
             if (!this.loaded) this.load(false);

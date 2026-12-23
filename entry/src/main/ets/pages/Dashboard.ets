@@ -4,6 +4,7 @@ import lazy { AppCollectionPage } from './discovery/AppCollectionPage';
 import lazy { TopicsPage } from './discovery/TopicsPage';
 import lazy { CollectionPage } from './main/CollectionPage';
 import lazy { DiscoveryPage } from './main/DiscoveryPage';
+import lazy { CollectionManagementPage } from './collection/CollectionManagementPage';
 import lazy { InviteRecordsPage } from './discovery/InviteRecordsPage';
 import lazy { InviteDetailPage } from './discovery/InviteDetailPage';
 import lazy { PrivacyQueryPage } from './discovery/PrivacyQueryPage';
@@ -15,6 +16,7 @@ import {
   ROUTE_RANKINGS,
   ROUTE_APP_COLLECTION,
   ROUTE_TOPICS,
+  ROUTE_COLLECTION_MANAGEMENT,
   ROUTE_INVITE_RECORDS,
   ROUTE_INVITE_DETAIL,
   ROUTE_PRIVACY_QUERY,
@@ -159,6 +161,7 @@ struct Dashboard {
                 segmentHeight: 48,
                 normalWidth: '50%',
                 experimentalWidth: '50%',
+                maxWidth: 280,
                 experimentalHeight: 52,
                 onItemClicked: (index: number): void => {
                     this.vibrate();
@@ -182,6 +185,7 @@ struct Dashboard {
                 selectedIndexes: $collectionViewIndexes,
                 segmentHeight: 48,
                 experimentalWidth: '50%',
+                maxWidth: 280,
                 experimentalHeight: 52,
                 onItemClicked: (index: number): void => {
                     this.vibrate();
@@ -248,6 +252,15 @@ struct Dashboard {
                     },
                 },
             ];
+        }
+        if (this.selectedIndex === MAIN_TAB_COLLECTION) {
+            return [{ content: {
+                label: '管理收藏', icon: $r('sys.symbol.slider_horizontal_2_square'), isEnabled: true,
+                action: (): void => {
+                    this.vibrate();
+                    pushPathSafely(this.pageStack, ROUTE_COLLECTION_MANAGEMENT, this.collectionViewIndexes[0] ?? 0);
+                },
+            } }];
         }
         if (this.selectedIndex === MAIN_TAB_APPS) {
             return [{
@@ -370,6 +383,8 @@ struct Dashboard {
             AppCollectionPage({ target: param as AppCollectionTarget })
         } else if (name === ROUTE_TOPICS) {
             TopicsPage({ target: param as TopicTarget })
+        } else if (name === ROUTE_COLLECTION_MANAGEMENT) {
+            CollectionManagementPage({ initialIndex: param as number })
         } else if (name === ROUTE_INVITE_RECORDS) {
             InviteRecordsPage({ target: param as InviteRecordsTarget })
         } else if (name === ROUTE_INVITE_DETAIL) {
@@ -488,9 +503,9 @@ struct Dashboard {
                 this.mainTabContents()
             }
             .barPosition(BarPosition.End)
-            .barWidth(280)
+            .barWidth(320)
             // API 23+ 缓存最近切换页面，并使用系统浮动材质底栏。
-            .cachedMaxCount(4, TabsCacheMode.CACHE_LATEST_SWITCHED)
+            .cachedMaxCount(5, TabsCacheMode.CACHE_LATEST_SWITCHED)
             .scrollable(false)
             .vertical(false)
             .barOverlap(true)
@@ -512,7 +527,7 @@ struct Dashboard {
                 this.mainTabContents()
             }
             .barPosition(BarPosition.End)
-            .barWidth(280)
+            .barWidth(320)
             .scrollable(false)
             .vertical(false)
             .barOverlap(true)

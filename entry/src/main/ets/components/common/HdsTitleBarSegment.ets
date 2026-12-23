@@ -15,6 +15,7 @@ export struct HdsTitleBarSegment {
   @Prop segmentHeight: number = 48;
   @Prop normalWidth: Length = '100%';
   @Prop experimentalWidth: Length = '100%';
+  @Prop maxWidth: Length = '100%';
   @Prop experimentalHeight: number = 52;
   onItemClicked?: (index: number) => void;
   @State private measuredWidth: number = 0;
@@ -81,6 +82,7 @@ export struct HdsTitleBarSegment {
       }
     }
     .width(this.experimentalWidth)
+    .constraintSize({ maxWidth: this.maxWidth })
     .height(this.experimentalHeight)
     .onAreaChange((_, area) => {
       if (typeof area.width === 'number' && area.width > 0 && this.measuredWidth !== area.width) {

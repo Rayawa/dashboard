@@ -2,9 +2,16 @@ import { SearchRecommendationCard, SearchResultCard } from '../../components/sea
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { PromptAction } from '@kit.ArkUI';
 import { hdsEffect } from '@kit.UIDesignKit';
-import { BACKGROUND_REFRESH_DELAY_MS, SEARCH_SHARED_GEOMETRY_ID } from '../../config/constants';
+import {
+    BACKGROUND_REFRESH_DELAY_MS,
+    CONTENT_MAX_WIDTH,
+    RESPONSIVE_BREAKPOINT_LARGE,
+    RESPONSIVE_BREAKPOINT_MEDIUM,
+    SEARCH_SHARED_GEOMETRY_ID,
+} from '../../config/constants';
 import { consumeSearchTarget, setDetailTarget } from '../../state/appState';
 import { fetchAppById, fetchAppByPackage, fetchAppsPage, submitApp } from '../../services/api/MarketApi';
+import { loadSceneRecommendations } from '../../services/discovery/RecommendationService';
 import { submitInvite } from '../../services/api/MiaomiaoApi';
 import { inviteStatusLabel, isLikelyInviteInput } from '../../domain/miaomiao/InviteInput';
 import { openInviteDetail } from '../../ui/navigation/discoveryNavigation';
@@ -20,7 +27,7 @@ import {
     contentEnterTransition,
     startStaggerEnterAnimation,
 } from '../../ui/animation/motion';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 import type {
     ApiDataResult, AppDetailPayload, AppRouteTarget, BaseAPIResponse, MarketApp, PageInfo, SearchTarget,
     SubmitAppBody,
@@ -61,6 +68,7 @@ export struct SearchPage {
     @State private fromCache: boolean = false;
     @State private history: string[] = [];
     @State private recommendedApps: MarketApp[] = [];
+    @State private refreshingRecommendations: boolean = false;
     @State private transitionEffect: TransitionEffect =
         TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut });
     @State private pressedControl: string = '';
@@ -129,21 +137,32 @@ export struct SearchPage {
         }
     }
 
-    private async loadRecommendations(lifecycleToken: number): Promise<void> {
+    private async loadRecommendations(lifecycleToken: number, excludeIds: string[] = []): Promise<void> {
         try {
-            const result = await fetchAppsPage({
-                page: 1,
-                pageSize: 8,
-                sort: 'download_count',
-                desc: true,
-            }, this.recommendationScope);
-            const response = result.data as BaseAPIResponse<PageInfo<MarketApp>>;
-            if (this.isVisible(lifecycleToken) && response.success && response.data) {
-                this.recommendedApps = response.data.data ?? [];
+            const apps = await loadSceneRecommendations('search', this.recommendationScope, excludeIds);
+            if (this.isVisible(lifecycleToken)) {
+                this.recommendedApps = apps;
             }
         } catch (error) {
             console.warn('[Dashboard][pages/search/SearchPage][WARN]',
                 `搜索推荐应用加载失败: ${(error as Error).message}`);
+        }
+    }
+
+    private async refreshRecommendations(): Promise<void> {
+        if (this.refreshingRecommendations) return;
+        this.vibrate();
+        this.refreshingRecommendations = true;
+        this.recommendationScope.cancel();
+        this.recommendationScope = new RequestScope();
+        const excludeIds = this.recommendedApps.map((app: MarketApp): string => app.app_id);
+        const lifecycleToken = this.lifecycleToken;
+        try {
+            await this.loadRecommendations(lifecycleToken, excludeIds);
+        } finally {
+            if (this.isVisible(lifecycleToken)) {
+                this.refreshingRecommendations = false;
+            }
         }
     }
 
@@ -411,6 +430,7 @@ export struct SearchPage {
             .animation({ duration: 120, curve: Curve.EaseOut })
             .visualEffect(pressVisualEffect(
                 this.pressedControl === `tag-${value}`, hdsEffect.PointLightIlluminatedType.BORDER, 5, 84))
+            .compositingFilter(pressLightFieldFilter(this.pressedControl === `tag-${value}`))
             .onTouch((event: TouchEvent): void => this.updateControlPress(`tag-${value}`, event))
             .onClick(() => {
                 this.vibrate();
@@ -434,6 +454,7 @@ export struct SearchPage {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'back',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'back'))
                         .onTouch((event: TouchEvent): void => this.updateControlPress('back', event))
                         .onClick(() => { this.vibrate(); if (this.onClose) this.onClose(); })
                         .accessibilityText('关闭应用搜索并返回应用页面')
@@ -446,15 +467,17 @@ export struct SearchPage {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'search',
                             hdsEffect.PointLightIlluminatedType.BORDER, 6, 96))
+                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'search'))
                         .onTouch((event: TouchEvent): void => this.updateControlPress('search', event))
                         .geometryTransition(this.geometryId, { follow: true })
                         .transition(TransitionEffect.opacity(0.99))
                         .onChange((value: string) => this.input = value)
                         .onSubmit(() => { this.vibrate(); this.search(); })
                         .accessibilityText('搜索应用名称包名App ID或应用市场链接')
-                }.width('100%').padding({ left: 16, right: 20, top: this.statusBarHeight + 8 })
+                }.width('100%').constraintSize({ maxWidth: CONTENT_MAX_WIDTH }).padding({ left: 16, right: 20, top: this.statusBarHeight + 8 })
             }
             .width('100%')
+            .alignItems(HorizontalAlign.Center)
             .backgroundColor($r('app.color.background'))
             .zIndex(2)
             .opacity(this.animStep >= 1 ? 1 : 0)
@@ -473,7 +496,7 @@ export struct SearchPage {
                     if (this.fromCache) {
                         Text('缓存').fontSize(11).fontColor($r('app.color.v3_accent_orange'))
                     }
-                }.width('100%').padding({ left: 24, right: 24 }).accessibilityText(this.errorMessage || this.status)
+                }.width('100%').constraintSize({ maxWidth: CONTENT_MAX_WIDTH }).padding({ left: 24, right: 24 }).accessibilityText(this.errorMessage || this.status)
                     .transition(contentEnterTransition(8))
             }
 
@@ -519,42 +542,64 @@ export struct SearchPage {
                         }
                     }.width('100%')
                 }
-                .width('100%').padding(16).margin({ left: 24, right: 24, bottom: 16 })
+                .width('100%').constraintSize({ maxWidth: CONTENT_MAX_WIDTH }).padding(16).margin({ left: 24, right: 24, bottom: 16 })
                 .borderRadius(16).backgroundColor($r('app.color.v3_surface'))
                 .border({ width: 1, color: $r('app.color.nd_card_border') })
                 .alignItems(HorizontalAlign.Start)
             } else if (!this.loading && this.resultCount === 0) {
-                Column({ space: 12 }) {
-                    if (this.history.length > 0) {
-                        Column({ space: 10 }) {
-                            Row() {
-                                Text('搜索历史').fontSize(18).fontWeight(FontWeight.Bold)
-                                    .fontColor($r('app.color.v3_text_primary')).layoutWeight(1)
-                                Button('删除全部').height(34).fontSize(12).fontColor($r('app.color.diff_content'))
-                                    .backgroundColor(Color.Transparent).onClick(() => { this.clearHistory(); })
-                                    .accessibilityText('删除全部搜索历史')
+                Scroll() {
+                    Column({ space: 12 }) {
+                        if (this.history.length > 0) {
+                            Column({ space: 10 }) {
+                                Row() {
+                                    Text('搜索历史').fontSize(18).fontWeight(FontWeight.Bold)
+                                        .fontColor($r('app.color.v3_text_primary')).layoutWeight(1)
+                                    Button('删除全部').height(34).fontSize(12).fontColor($r('app.color.diff_content'))
+                                        .backgroundColor(Color.Transparent).onClick(() => { this.clearHistory(); })
+                                        .accessibilityText('删除全部搜索历史')
+                                }.width('100%')
+                                Flex({ wrap: FlexWrap.Wrap }) {
+                                    ForEach(this.history, (value: string) => this.tagButton(value, '搜索历史'))
+                                }.width('100%')
                             }.width('100%')
-                            Flex({ wrap: FlexWrap.Wrap }) {
-                                ForEach(this.history, (value: string) => this.tagButton(value, '搜索历史'))
+                        }
+                        if (this.recommendedApps.length > 0) {
+                            Column({ space: 10 }) {
+                                Row() {
+                                    Text('搜索推荐').fontSize(18).fontWeight(FontWeight.Bold)
+                                        .fontColor($r('app.color.v3_text_primary')).layoutWeight(1)
+                                    Button(this.refreshingRecommendations ? '换一批…' : '换一批', { stateEffect: false })
+                                        .height(34).fontSize(12).fontColor($r('app.color.diff_content'))
+                                        .backgroundColor(Color.Transparent)
+                                        .enabled(!this.refreshingRecommendations)
+                                        .onClick((): void => { this.refreshRecommendations(); })
+                                        .accessibilityText('换一批推荐应用')
+                                }.width('100%')
+                                GridRow({
+                                    columns: { xs: 2, sm: 3, md: 4 },
+                                    gutter: { x: 10, y: 10 },
+                                    breakpoints: {
+                                        value: [RESPONSIVE_BREAKPOINT_MEDIUM, RESPONSIVE_BREAKPOINT_LARGE],
+                                        reference: BreakpointsReference.WindowSize,
+                                    },
+                                }) {
+                                    ForEach(this.recommendedApps, (app: MarketApp) => {
+                                        GridCol({ span: 1 }) {
+                                            SearchRecommendationCard({ app, onOpen: (target: MarketApp): void => this.openDetail(target) })
+                                        }
+                                    }, (app: MarketApp) => `${app.app_id}-${app.updated_at}`)
+                                }.width('100%')
                             }.width('100%')
-                        }.width('100%')
+                        }
                     }
-                    if (this.recommendedApps.length > 0) {
-                        Column({ space: 10 }) {
-                            Text('搜索推荐').fontSize(18).fontWeight(FontWeight.Bold)
-                                .fontColor($r('app.color.v3_text_primary')).width('100%')
-                            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-                                ForEach(this.recommendedApps, (app: MarketApp) => {
-                                    SearchRecommendationCard({ app, onOpen: (target: MarketApp): void => this.openDetail(target) })
-                                }, (app: MarketApp) => `${app.app_id}-${app.updated_at}`)
-                            }.width('100%')
-                        }.width('100%')
-                    }
+                    .width('100%')
+                    .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
+                    .padding({ left: 24, right: 24, bottom: 40 })
+                    .opacity(this.animStep >= 1 ? 1 : 0)
+                    .translate({ y: this.animStep >= 1 ? 0 : 20 })
                 }
-                .width('100%')
-                .padding({ left: 24, right: 24, bottom: 40 })
-                .opacity(this.animStep >= 1 ? 1 : 0)
-                .translate({ y: this.animStep >= 1 ? 0 : 20 })
+                .width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+                .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
             } else if (this.resultCount > 0) {
                 Grid(this.resultScroller) {
                     LazyForEach(this.resultSource, (app: MarketApp) => {
@@ -562,10 +607,11 @@ export struct SearchPage {
                     }, (app: MarketApp) => `${app.app_id}-${app.updated_at}`)
                 }
                 .columnsTemplate(`repeat(${this.resultColumns}, 1fr)`).columnsGap(12).rowsGap(12)
-                .padding({ left: 24, right: 24, bottom: 48 }).layoutWeight(1).width('100%').scrollBar(BarState.Auto)
+                .padding({ left: 24, right: 24, bottom: 48 }).layoutWeight(1).width('100%')
+                .constraintSize({ maxWidth: CONTENT_MAX_WIDTH }).scrollBar(BarState.Auto)
                 .onAreaChange((_oldValue: Area, newValue: Area): void => {
                     const width = Number(newValue.width);
-                    this.resultColumns = width >= 840 ? 3 : width >= 600 ? 2 : 1;
+                    this.resultColumns = width >= 1120 ? 4 : width >= 840 ? 3 : width >= 600 ? 2 : 1;
                 })
                 .accessibilityText(`搜索结果，共${this.resultCount}项`)
                 .transition(contentEnterTransition(10))
@@ -580,7 +626,7 @@ export struct SearchPage {
                 }
             }
         }
-        .width('100%').height('100%').backgroundColor($r('app.color.background'))
+        .width('100%').height('100%').alignItems(HorizontalAlign.Center).backgroundColor($r('app.color.background'))
         .padding({ bottom: SEARCH_BOTTOM_CLEARANCE_VP })
         .onAxisEvent((event: AxisEvent): void => scrollByAxis(this.resultScroller, event))
         .transition(this.transitionEffect)

@@ -3,11 +3,15 @@ import { RollingNumber } from '../../components/home/RollingNumber';
 import { HomeStatCard } from '../../components/home/HomeStatCard';
 import { RecentAppCard } from '../../components/home/RecentAppCard';
 import { RequestScope } from '../../services/cache/CachedRequest';
+import { validCacheTimestamp } from '../../services/cache/CachePolicy';
+import { getCacheGeneration } from '../../services/cache/CacheService';
 import { IdleTask } from '../../utils/runtime/FrameScheduler';
 import { openMarketRanking, openMarketTopic } from '../../ui/navigation/discoveryNavigation';
 import { curves, PromptAction } from '@kit.ArkUI';
 import { hdsEffect } from '@kit.UIDesignKit';
 import {
+    CACHE_TTL_HOME_MS,
+    CACHE_TTL_LIST_MS,
     CONTENT_MAX_WIDTH,
     CONTINUATION_ROUTE_MAIN,
     MAIN_TAB_HOME,
@@ -24,7 +28,7 @@ import {
     contentEnterTransition,
     startStaggerEnterAnimation,
 } from '../../ui/animation/motion';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { scrollByAxis } from '../../ui/interaction/scroll';
 import { vibration } from '../../utils/device/vibration';
 import { getDeviceName } from '../../services/storage/storage';
@@ -70,6 +74,9 @@ export struct HomePage {
     private loadToken: number = 0;
     private auxiliaryTask?: IdleTask;
     private auxiliaryStarted: boolean = false;
+    private marketCacheGeneration: number = -1;
+    private recentAppsCacheGeneration: number = -1;
+    private recentAppsCachedAt: number = 0;
     private lastScrollOffset: number = 0;
     private restoredScroll: boolean = false;
     private reloadAfterCurrent: boolean = false;
@@ -114,9 +121,14 @@ export struct HomePage {
         }
         if (this.requestScope.cancelled) this.requestScope = new RequestScope();
         this.startSyncStatus();
+        if (this.alive && (!this.loaded || this.marketCacheGeneration !== getCacheGeneration() ||
+            !validCacheTimestamp(this.cachedAt, Date.now(), CACHE_TTL_HOME_MS))) {
+            this.load(false);
+            return;
+        }
         if (this.loaded) {
             this.startPageAnimationOnce();
-            if (!this.auxiliaryStarted) {
+            if (!this.auxiliaryStarted && !this.recentAppsFresh()) {
                 const token = this.loadToken;
                 this.auxiliaryTask = new IdleTask(this.getUIContext(), (): void => {
                     if (!this.alive || !this.active || token !== this.loadToken) return;
@@ -125,7 +137,11 @@ export struct HomePage {
                 });
             }
         }
-        else if (this.alive) this.load(false);
+    }
+
+    private recentAppsFresh(): boolean {
+        return this.recentAppsCacheGeneration === getCacheGeneration() &&
+            validCacheTimestamp(this.recentAppsCachedAt, Date.now(), CACHE_TTL_LIST_MS);
     }
 
     private startPageAnimationOnce(): void {
@@ -176,6 +192,7 @@ export struct HomePage {
         if (!this.alive || !this.active) return;
         if (this.loading) { this.reloadAfterCurrent = this.reloadAfterCurrent || force; return; }
         const token = ++this.loadToken;
+        const cacheGeneration = getCacheGeneration();
         const syncUpdatedAt = this.liveSyncUpdated;
         this.loading = true; this.errorMessage = '';
         try {
@@ -188,6 +205,7 @@ export struct HomePage {
                 this.liveSyncUpdated = '';
             }
             this.cachedAt = result.cachedAt; this.lastUpdated = result.data.timestamp; this.loaded = true;
+            this.marketCacheGeneration = cacheGeneration;
             this.startPageAnimationOnce();
         } catch (error) {
             if (!this.alive || token !== this.loadToken) return;
@@ -196,17 +214,20 @@ export struct HomePage {
             if (this.alive && token === this.loadToken) {
                 this.loading = false;
                 this.auxiliaryTask?.cancel();
-                this.auxiliaryTask = new IdleTask(this.getUIContext(), (): void => {
-                    if (!this.alive || !this.active || token !== this.loadToken) return;
-                    this.auxiliaryStarted = true;
-                    this.loadRecentApps(force, token);
-                });
+                if (force || !this.recentAppsFresh()) {
+                    this.auxiliaryTask = new IdleTask(this.getUIContext(), (): void => {
+                        if (!this.alive || !this.active || token !== this.loadToken) return;
+                        this.auxiliaryStarted = true;
+                        this.loadRecentApps(force, token);
+                    });
+                }
                 if (this.reloadAfterCurrent) { this.reloadAfterCurrent = false; this.load(true); }
             }
         }
     }
 
     private async loadRecentApps(force: boolean, token: number): Promise<void> {
+        const cacheGeneration = getCacheGeneration();
         try {
             const result = await fetchAppsPage({
                 page: 1,
@@ -219,6 +240,8 @@ export struct HomePage {
             const response = result.data as BaseAPIResponse<PageInfo<MarketApp>>;
             if (response.success && response.data) {
                 this.recentApps = response.data.data ?? [];
+                this.recentAppsCachedAt = result.cachedAt;
+                this.recentAppsCacheGeneration = cacheGeneration;
             }
         } catch (error) {
             console.warn('[Dashboard][pages/main/HomePage][WARN]',
@@ -293,6 +316,7 @@ export struct HomePage {
             .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
             .visualEffect(pressVisualEffect(
                 this.displayCardPressed === 'total', hdsEffect.PointLightIlluminatedType.BORDER))
+            .compositingFilter(pressLightFieldFilter(this.displayCardPressed === 'total'))
             .onTouch((event: TouchEvent): void => {
                 if (event.type === TouchType.Down) this.displayCardPressed = 'total';
                 else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.displayCardPressed = '';
@@ -355,13 +379,20 @@ export struct HomePage {
                     Text('最近收录').width('100%').fontSize(18).fontWeight(FontWeight.Bold)
                         .fontColor($r('app.color.v3_text_primary')).accessibilityText('最近收录应用')
                 }
-                ForEach(this.recentApps, (app: MarketApp) => {
-                    RecentAppCard({
-                        app,
-                        onOpen: (target: MarketApp) => this.openDetail(target),
-                    })
-                    .transition(contentEnterTransition(10))
-                }, (app: MarketApp) => `${app.app_id}-${app.updated_at}`)
+                GridRow({
+                    columns: this.contentWidth >= 1100 ? 2 : 1,
+                    gutter: { x: 10, y: 10 },
+                }) {
+                    ForEach(this.recentApps, (app: MarketApp) => {
+                        GridCol({ span: 1 }) {
+                            RecentAppCard({
+                                app,
+                                onOpen: (target: MarketApp) => this.openDetail(target),
+                            })
+                            .transition(contentEnterTransition(10))
+                        }
+                    }, (app: MarketApp) => `${app.app_id}-${app.updated_at}`)
+                }.width('100%')
             }
             .width('100%')
             .opacity(this.animStep >= (this.contentWidth >= 840 ? 1 : 3) ? 1 : 0)
@@ -496,22 +527,21 @@ export struct HomePage {
             if (this.contentWidth >= 840) {
                 Column() {
                     Row({ space: 16 }) {
-                        Column() {
-                            Blank()
-                                .height(80)
-                                .width('100%')
+                        Scroll() {
                             Column({ space: 14 }) {
                                 this.greetingHeader()
                                 this.statusNotices()
                                 this.dataAndStatus()
                             }
-                            .layoutWeight(1)
                             .width('100%')
+                            .constraintSize({ minHeight: '100%' })
                             .justifyContent(FlexAlign.Center)
+                            .padding({ top: 100, bottom: 96, left: 14, right: 14 })
                         }
                         .layoutWeight(4)
                         .height('100%')
-                        .padding({ left: 14, right: 14 })
+                        .scrollBar(BarState.Off)
+                        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
                         .accessibilityGroup(false).accessibilityLevel('no')
                         .accessibilityText('固定显示的市场数据和状态')
 

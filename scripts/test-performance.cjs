@@ -288,10 +288,15 @@ test('atomic cache reads remain independent of writes and clearing invalidates o
     const cached = await current.readCache('b', 10000);
     assert.equal(cached.data.data.value, '新版本应用缓存');
     const warm = await current.readCache('b', 10000); assert.equal(warm.data, cached.data);
-    const clearing = current.clearCompleteCache(); blockWrite(); await writing; await queued; await clearing;
+    const clearing = current.clearCompleteCache();
+    assert.equal(await current.readCache('b', 10000), undefined, 'new reads cannot resurrect files awaiting deletion');
+    const afterClearWrite = current.writeCache('after-clear', response(4));
+    assert.equal((await current.readCache('after-clear', 10000)).data.data.value, 4);
+    blockWrite(); await writing; await queued; await clearing; await afterClearWrite;
     assert.equal(await current.readCache('a', 10000), undefined);
     assert.equal(await current.readCache('b', 10000), undefined);
     assert.equal(await current.readCache('queued', 10000), undefined);
+    assert.equal((await current.readCache('after-clear', 10000)).data.data.value, 4);
     assert.equal(handles.size, 0); holdWrites = false;
     await current.writeCache('new', response(2)); assert.equal((await current.readCache('new', 10000)).data.data.value, 2);
   } finally {

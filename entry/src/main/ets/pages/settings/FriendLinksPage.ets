@@ -44,7 +44,7 @@ import { common, Want } from '@kit.AbilityKit';
 import { popPathSafely, pushPathSafely } from '../../ui/navigation/safeNavigation';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { cancelStaggerEnterAnimation, pageTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { WebPageParams } from '../web/WebPage';
 import { AppRouteTarget } from '../../models/types';
 import { scrollByAxis } from '../../ui/interaction/scroll';
@@ -73,6 +73,7 @@ struct FriendLinksPage {
   private isExiting: boolean = false;
   @State private warningPressed: boolean = false;
   @State private animStep: number = 0;
+  @State private contentWidth: number = 0;
   private scroller: Scroller = new Scroller();
   private enterAnimationTimers: number[] = [];
 
@@ -267,94 +268,161 @@ struct FriendLinksPage {
     .translate({ y: this.animStep >= enterStep ? 0 : 20 })
   }
 
+  @Builder
+  private warningCard(): void {
+    Column(){
+      Text("重要提示：\n您正在访问友情链接")
+        .fontWeight(700)
+        .fontSize(20)
+        .fontColor($r('app.color.v3_accent_red'))
+      Text("友情链接内网站展示的任何内容均与Dashboard应用看板无关；\n" +
+        "Dashboard应用看板项目组不负责维护友情链接内容。")
+        .fontWeight(600)
+        .fontSize(15)
+        .margin({ top: 15 })
+        .textAlign(TextAlign.Start)
+    }.borderWidth(0.5)
+    .borderColor($r("app.color.border"))
+    .backgroundColor($r("app.color.v3_surface"))
+    .borderRadius(16)
+    .shadow({ radius: 8, color: $r('app.color.v3_shadow'), offsetX: 0, offsetY: 2 })
+    .width("100%")
+    .alignItems(HorizontalAlign.Start).padding(15)
+    .scale({ x: this.warningPressed ? 0.985 : 1, y: this.warningPressed ? 0.985 : 1 })
+    .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
+    .visualEffect(pressVisualEffect(
+      this.warningPressed, hdsEffect.PointLightIlluminatedType.BORDER))
+    .compositingFilter(pressLightFieldFilter(this.warningPressed))
+    .onTouch((event: TouchEvent): void => {
+      if (event.type === TouchType.Down) this.warningPressed = true;
+      else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.warningPressed = false;
+    })
+    .opacity(this.animStep >= 1 ? 1 : 0)
+    .translate({ y: this.animStep >= 1 ? 0 : 20 })
+  }
+
+  @Builder
+  private allLinkSections(): void {
+    this.linkSection('Dashboard应用看板项目组站点', this.projectSites, 2)
+
+    Divider()
+      .margin({
+        top: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
+        bottom: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
+      })
+      .color($r("app.color.border"))
+      .accessibilityText('项目组站点与友链应用分隔线')
+
+    this.linkSection('使用Dashboard应用看板信息的应用', this.friendApps, 3)
+
+    Divider()
+      .margin({
+        top: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
+        bottom: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
+      })
+      .color($r("app.color.border"))
+      .accessibilityText('友链应用与友链站点分隔线')
+
+    this.linkSection('使用Dashboard应用看板信息的站点', this.friendSites, 4)
+
+    Divider()
+      .margin({
+        top: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
+        bottom: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
+      })
+      .color($r("app.color.border"))
+      .accessibilityText('友链站点与其他站点分隔线')
+
+    this.linkSection('其他站点', this.otherSites, 5)
+  }
+
   build() {
     HdsNavDestination() {
-      Scroll(this.scroller) {
-        Column({ space: LIST_SECTION_SPACING }) {
-          Blank().height(100)
-          Column(){
-            Text("重要提示：\n您正在访问友情链接")
-              .fontWeight(700)
-              .fontSize(20)
-              .fontColor($r('app.color.v3_accent_red'))
-            Text("友情链接内网站展示的任何内容均与Dashboard应用看板无关；\n" +
-              "Dashboard应用看板项目组不负责维护友情链接内容。")
-              .fontWeight(600)
-              .fontSize(15)
-              .margin({ top: 15 })
-              .textAlign(TextAlign.Start)
-          }.borderWidth(0.5)
-          .borderColor($r("app.color.border"))
-          .backgroundColor($r("app.color.v3_surface"))
-          .borderRadius(16)
-          .shadow({ radius: 8, color: $r('app.color.v3_shadow'), offsetX: 0, offsetY: 2 })
+      Stack() {
+        if (this.contentWidth >= 840) {
+          Column() {
+            Row({ space: 16 }) {
+              Scroll() {
+                Column() {
+                  this.warningCard()
+                }
+                .width('100%')
+                .constraintSize({ minHeight: '100%' })
+                .justifyContent(FlexAlign.Center)
+                .padding({ top: 100, bottom: 32 })
+              }
+              .layoutWeight(4)
+              .height('100%')
+              .scrollBar(BarState.Off)
+              .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+
+              Divider()
+                .vertical(true)
+                .height('100%')
+                .color($r('app.color.border'))
+                .accessibilityText('重要提示与友情链接列表分隔线')
+
+              Scroll(this.scroller) {
+                Column({ space: LIST_SECTION_SPACING }) {
+                  Blank().height(100)
+                  this.allLinkSections()
+                  Blank().height(32).width('100%')
+                }
+                .width('100%')
+                .padding({ bottom: 30 })
+              }
+              .layoutWeight(6)
+              .height('100%')
+              .scrollBar(BarState.Off)
+              .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+            }
+            .width('100%')
+            .height('100%')
+            .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
+            .padding({ left: LIST_PAGE_HORIZONTAL_PADDING, right: LIST_PAGE_HORIZONTAL_PADDING })
+            .alignItems(VerticalAlign.Top)
+          }
+          .width('100%')
+          .height('100%')
+          .alignItems(HorizontalAlign.Center)
+          .backgroundColor($r('app.color.background'))
+        } else {
+          Scroll(this.scroller) {
+            Column({ space: LIST_SECTION_SPACING }) {
+              Blank().height(100)
+              this.warningCard()
+
+              Divider()
+                .margin({
+                  top: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
+                  bottom: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
+                })
+                .color($r("app.color.border"))
+                .accessibilityText('重要提示与项目组站点分隔线')
+
+              this.allLinkSections()
+              Blank().height(20).width('100%')
+            }
+            .width('100%')
+            .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
+            .padding({
+              left: LIST_PAGE_HORIZONTAL_PADDING,
+              right: LIST_PAGE_HORIZONTAL_PADDING,
+              bottom: 30,
+            })
+          }
+          .height("100%")
           .width("100%")
-          .alignItems(HorizontalAlign.Start).padding(15)
-          .scale({ x: this.warningPressed ? 0.985 : 1, y: this.warningPressed ? 0.985 : 1 })
-          .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
-          .visualEffect(pressVisualEffect(
-            this.warningPressed, hdsEffect.PointLightIlluminatedType.BORDER))
-          .onTouch((event: TouchEvent): void => {
-            if (event.type === TouchType.Down) this.warningPressed = true;
-            else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.warningPressed = false;
-          })
-          .opacity(this.animStep >= 1 ? 1 : 0)
-          .translate({ y: this.animStep >= 1 ? 0 : 20 })
-
-          Divider()
-            .margin({
-              top: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
-              bottom: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
-            })
-            .color($r("app.color.border"))
-            .accessibilityText('重要提示与项目组站点分隔线')
-
-          this.linkSection('Dashboard应用看板项目组站点', this.projectSites, 2)
-
-          Divider()
-            .margin({
-              top: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
-              bottom: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
-            })
-            .color($r("app.color.border"))
-            .accessibilityText('项目组站点与友链应用分隔线')
-
-          this.linkSection('使用Dashboard应用看板信息的应用', this.friendApps, 3)
-
-          Divider()
-            .margin({
-              top: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
-              bottom: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
-            })
-            .color($r("app.color.border"))
-            .accessibilityText('友链应用与友链站点分隔线')
-
-          this.linkSection('使用Dashboard应用看板信息的站点', this.friendSites, 4)
-
-          Divider()
-            .margin({
-              top: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
-              bottom: LIST_SECTION_DIVIDER_VERTICAL_MARGIN,
-            })
-            .color($r("app.color.border"))
-            .accessibilityText('友链站点与其他站点分隔线')
-
-          this.linkSection('其他站点', this.otherSites, 5)
-          Blank().height(20).width('100%')
+          .align(Alignment.Top)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+          .backgroundColor($r("app.color.background"))
         }
-        .width('100%')
-        .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
-        .padding({
-          left: LIST_PAGE_HORIZONTAL_PADDING,
-          right: LIST_PAGE_HORIZONTAL_PADDING,
-          bottom: 30,
-        })
       }
       .height("100%")
       .width("100%")
-      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       .backgroundColor($r("app.color.background"))
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      .onAreaChange((_old: Area, area: Area): void => { this.contentWidth = Number(area.width); })
       .onAppear((): void => this.startPageAnimation())
     }
     .titleMode(HdsNavDestinationTitleMode.MINI)

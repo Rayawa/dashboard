@@ -8,8 +8,8 @@ English | [简体中文](docs/i18n/README_zh.md)
 Dashboard is a native client for `harmony_get_market`. It queries public application information—SDK, version, category, rating and other fields—through the backend's `/api/v0` interfaces, while retaining an ArkWeb entry for S Site.
 
 - Package: `top.rayawa.dashboard`
-- Version: `3.2.0`
-- Build: `30200001`
+- Version: `3.3.0`
+- Build: `30300001`
 - Target: `26.0.0` (HarmonyOS 7 / API 26); minimum compatibility: `6.0.0(20)` (API 20)
 - Devices: phone, tablet, 2in1
 - Current development branch: `v3.0.0(20)`
@@ -20,7 +20,7 @@ Main pages use `HdsNavigation`; subpages use `HdsNavDestination`. Five primary p
 
 1. **Home**: explicitly shows total applications = apps + atomic services. Wide layouts put information, status and recently indexed items side by side.
 2. **Collections**: between Home and Details, with app/developer segments. Swipe to remove a favorite or long-press for selection, batch removal, and drag sorting. Pinch to switch between two, three, and four columns.
-3. **Discovery**: browse rankings, topics, invitation tests, developer lists, and application query tools.
+3. **Discovery**: browse featured apps, rankings, topics, invitation tests, and developer lists.
 4. **Details**: a fixed Overview/Table selector in the title bar. Search opens through shared-element animation; the table supports type/field filters, sorting and pagination.
 5. **My**: AppIcon, Chinese/English names, settings, additional features and version/copyright/registration information. The tutorial entry exists only here instead of duplicating a title-bar action. Contact uses a half-modal page dismissible by tapping the overlay.
 
@@ -36,9 +36,9 @@ Cross-device continuation saves the selected main tab, detail subview, native de
 
 The Details search button remains fixed in the title bar. Developer lists support pull-to-refresh, search within the developer’s apps, and page jumps. S Site is available under My → Friend Links.
 
-## 3.2.0
+## 3.3.0
 
-Adds reputation-ranking summaries and full rankings, report windows, minimum net-sample thresholds and two score-ordering modes. Details load in blocks, screenshots use windowing, line charts render linearly and work is frame-scheduled. Search is paginated; tables use lazy loading and stable rows. Startup, background work, continuation and cache waiting are optimized. Full user-facing changes are in `entry/src/main/ets/config/updateLogs.ets`.
+Adds a dedicated Discovery main tab (featured apps, reputation/daily/invitation-test/developer sections), live-updating Home sync status with automatic reconnection, cumulative rating rankings, topic submissions, and invitation-test browsing/link parsing/submission. Rebuilds advanced table filtering with 28 fields and editable condition rows, adds a dedicated collection management page, and gates experimental developer switches behind password-protected Developer Options. Full user-facing changes are in `entry/src/main/ets/config/updateLogs.ets`.
 
 Desktop regressions: `node scripts/test-performance.cjs` and `node scripts/test-discovery-feedback.cjs`. HAP build: `bash scripts/build.sh debug`. Desktop algorithm checks do not replace physical-device FPS/GPU analysis.
 
@@ -112,7 +112,8 @@ entry/src/main/ets/
 ├── abilities/
 ├── pages/
 │   ├── Dashboard.ets
-│   ├── main/          HomePage, CollectionPage, AppsPage, MyPage
+│   ├── main/          HomePage, CollectionPage, DiscoveryPage, AppsPage, MyPage
+│   ├── collection/
 │   ├── search/
 │   ├── detail/
 │   ├── discovery/
@@ -122,7 +123,7 @@ entry/src/main/ets/
 ├── components/        common, apps, charts, collection, detail, discovery, home, ...
 ├── models/
 ├── domain/            apps, charts, collection, discovery, rankings, sdk, search
-├── services/          api, cache, sharing, storage, telemetry
+├── services/          api, cache, discovery, sharing, storage, telemetry
 ├── state/
 ├── config/
 ├── ui/                animation, charts, feedback, icons, interaction, navigation, theme

@@ -14,6 +14,7 @@ interface CacheEnvelope<T> { key?: string; savedAt: number; payload: T; }
 export type CacheReadResult<T> = CachedValue<T>;
 let appContext: common.Context | undefined = undefined;
 let generation: number = 0;
+let clearingGeneration: number = -1;
 let fileSequence: number = 0;
 let work: Promise<void> = Promise.resolve();
 let maintenanceTimer: number = -1;
@@ -115,6 +116,8 @@ export async function readCache<T>(key: string, ttlMs: number): Promise<CacheRea
     const expectedGeneration = generation;
     const hit = residentValue<T>(key, ttlMs);
     if (hit) return hit;
+    // New requests may use newly queued writes, but must ignore disk entries awaiting deletion.
+    if (clearingGeneration === expectedGeneration) return undefined;
     const path = cacheFile(key);
     const order: CacheReadOrder = readOrders.get(key) ?? { version: 0, readers: 0 };
     readOrders.set(key, order); order.readers++;
@@ -338,6 +341,8 @@ async function clearDirectory(path: string, keepRoot: boolean): Promise<boolean>
 export function clearCompleteCache(context?: common.Context): Promise<void> {
     if (context) appContext = context;
     generation++;
+    const expectedGeneration = generation;
+    clearingGeneration = expectedGeneration;
     pendingWrites.clear(); readOrders.clear();
     memory.clear(); memoryBytes = 0;
     invalidateSizeSnapshot();
@@ -366,5 +371,7 @@ export function clearCompleteCache(context?: common.Context): Promise<void> {
         lastMaintenanceAt = 0;
         bytesSinceMaintenance = 0;
         if (!complete) throw new Error('缓存未能完全清除');
+    }).finally((): void => {
+        if (clearingGeneration === expectedGeneration) clearingGeneration = -1;
     });
 }

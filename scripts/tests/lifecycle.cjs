@@ -328,9 +328,10 @@ module.exports = ({ test, assert, load, compile, methodsFrom, etsRoot, fs, path 
       globals[fetchName] = toolFetch;
       const ToolPage = methodsFrom(sourcePath(`pages/discovery/${pageName}.ets`), ['query', 'aboutToDisappear'], globals);
       const toolPage = Object.assign(new ToolPage(), { alive: true, token: 0, requestScope: new RequestScope(),
-        interaction: { dispose() {} }, input: 'C123', error: '' });
+        recommendationScope: new RequestScope(), interaction: { dispose() {} }, input: 'C123', error: '' });
       const toolOp = toolPage.query(false); toolPage.aboutToDisappear(); await toolOp;
-      assert.equal(toolScope.cancelled, true); assert.equal(toolPage.alive, false);
+      assert.equal(toolScope.cancelled, true); assert.equal(toolPage.recommendationScope.cancelled, true);
+      assert.equal(toolPage.alive, false);
     }
     let clearedTimer = -1; let disposed = 0;
     const Discovery = methodsFrom(sourcePath('pages/main/DiscoveryPage.ets'), ['aboutToDisappear'], {
@@ -364,6 +365,95 @@ module.exports = ({ test, assert, load, compile, methodsFrom, etsRoot, fs, path 
     await second; assert.equal(page.apps[0].app_id, 'new'); assert.equal(page.loading, false);
     const third = page.load(false); page.aboutToDisappear(); await third;
     assert.equal(requests[2].scope.cancelled, true); assert.equal(page.apps[0].app_id, 'new');
+  });
+
+  test('collection title menu opens the dedicated manager for the selected category', () => {
+    const opened = [];
+    const Dashboard = methodsFrom(sourcePath('pages/Dashboard.ets'), ['titleMenuItems'], {
+      MAIN_TAB_HOME: 0, MAIN_TAB_COLLECTION: 1, MAIN_TAB_APPS: 3,
+      ROUTE_COLLECTION_MANAGEMENT: 'CollectionManagementPage',
+      pushPathSafely: (_stack, name, index) => opened.push([name, index]),
+    });
+    const page = Object.assign(new Dashboard(), { selectedIndex: 1, collectionViewIndexes: [0], vibrate() {} });
+    for (const index of [0, 1]) {
+      page.collectionViewIndexes = [index];
+      const menu = page.titleMenuItems().find(item => item.content.label === '管理收藏');
+      assert.equal(menu.content.isEnabled, true); menu.content.action();
+    }
+    assert.deepEqual(opened, [['CollectionManagementPage', 0], ['CollectionManagementPage', 1]]);
+    const routes = JSON.parse(fs.readFileSync(path.join(etsRoot, '../resources/base/profile/route_map.json'), 'utf8'));
+    assert.match(JSON.stringify(routes), /CollectionManagementPageBuilder/);
+  });
+
+  test('distribution filter changes replace in-flight chart requests and ignore obsolete failures', async () => {
+    const requests = [];
+    const request = (kind, force, scope, expression) => {
+      const pending = deferred(); requests.push({ ...pending, kind, force, scope, expression });
+      return scope.waitFor(pending.promise);
+    };
+    const Overview = methodsFrom(sourcePath('components/charts/OverviewSection.ets'),
+      ['load', 'finish', 'failed', 'applyDistributionFilter', 'clearDistributionFilter'], {
+      RequestScope,
+      fetchRatingDistribution: (force, scope, expression) => request('rating', force, scope, expression),
+      fetchSdkDistribution: (kind, force, scope, expression) => request(kind, force, scope, expression),
+      fetchApiHistory: (force, scope) => request('history', force, scope),
+      sdkHistoryValues: values => values, compareSdkLabels: () => 0,
+      console: { error() { throw Error('obsolete chart errors must be ignored'); } },
+    });
+    const page = Object.assign(new Overview(), { alive: true, active: true, loading: false, loaded: true,
+      requestScope: new RequestScope(), loadToken: 0, reloadTimer: -1, reloadAfterCurrent: false,
+      distribution: (title, values) => ({ title, values }) });
+    page.load(false);
+    const expression = { key: 'name', value: 'example', op: 'eq' };
+    page.applyDistributionFilter(expression);
+    await tick();
+    assert.equal(requests.length, 8);
+    assert.equal(requests[0].scope.cancelled, true);
+    assert.equal(page.loading, true); assert.equal(page.filterFailed, false);
+    for (const request of requests.slice(4, 7)) assert.equal(request.expression, expression);
+    requests[4].resolve({ data: { success: true, data: { star_5: 42, star_4: 0, star_3: 0, star_2: 0, star_1: 0 } } });
+    for (const request of requests.slice(5)) request.resolve({ data: { success: true, data: [] } });
+    await tick();
+    assert.equal(page.ratingChart.total, 42); assert.equal(page.loaded, true); assert.equal(page.loading, false);
+  });
+
+  test('home activation refreshes expired sections and reuses fresh page data', () => {
+    const { validCacheTimestamp } = load(sourcePath('services/cache/CachePolicy.ets'));
+    const idle = [], loads = []; let generation = 0;
+    const Home = methodsFrom(sourcePath('pages/main/HomePage.ets'), ['onActiveChanged', 'recentAppsFresh'], {
+      RequestScope, validCacheTimestamp, CACHE_TTL_HOME_MS: 300000, CACHE_TTL_LIST_MS: 120000,
+      getCacheGeneration: () => generation,
+      MAIN_TAB_HOME: 0, setContinuationView() {},
+      IdleTask: class { constructor(_context, run) { idle.push(run); } },
+    });
+    const page = Object.assign(new Home(), { alive: true, active: true, loaded: true, auxiliaryStarted: false,
+      requestScope: new RequestScope(), loadToken: 1, cachedAt: Date.now(), recentAppsCachedAt: Date.now(),
+      marketCacheGeneration: generation, recentAppsCacheGeneration: generation,
+      startSyncStatus() {}, startPageAnimationOnce() {}, getUIContext() {},
+      load: force => loads.push(['market', force]), loadRecentApps: force => loads.push(['recent', force]) });
+    page.onActiveChanged(); assert.equal(idle.length, 0); assert.equal(loads.length, 0);
+    page.recentAppsCachedAt -= 120001; page.onActiveChanged();
+    assert.equal(idle.length, 1); idle[0](); assert.deepEqual(loads, [['recent', false]]);
+    page.cachedAt -= 300001; page.onActiveChanged();
+    assert.deepEqual(loads, [['recent', false], ['market', false]]);
+    page.cachedAt = Date.now(); page.recentAppsCachedAt = Date.now(); generation++;
+    assert.equal(page.recentAppsFresh(), false); page.onActiveChanged();
+    assert.deepEqual(loads, [['recent', false], ['market', false], ['market', false]]);
+  });
+
+  test('real-time invite refresh reports cache fallback and avoids a second forced request', async () => {
+    const messages = [], loads = []; let stale = true;
+    const Invite = methodsFrom(sourcePath('pages/discovery/InviteDetailPage.ets'), ['refreshLive'], {
+      RequestScope, fetchInviteTest: async () => ({ data: { success: true, data: { status: 'open' } }, stale }),
+      showToastSafely: (_prompt, message) => messages.push(message),
+    });
+    const page = Object.assign(new Invite(), { alive: true, token: 0, target: {}, requestScope: new RequestScope(),
+      effectiveTaskId: () => 'task', getUIContext: () => ({ getPromptAction() {} }),
+      loadDetail: async force => loads.push(force) });
+    await page.refreshLive();
+    assert.equal(page.stale, true); assert.equal(page.loading, false);
+    assert.match(messages[0], /缓存/); assert.equal(loads.length, 0);
+    stale = false; await page.refreshLive(); assert.deepEqual(loads, [true]); assert.match(messages[1], /最新/);
   });
 
   test('raw image decoding waits for cleanup and attempts both releases after failures', async () => {
@@ -420,5 +510,51 @@ module.exports = ({ test, assert, load, compile, methodsFrom, etsRoot, fs, path 
     assert.deepEqual(calls, ['detach']);
     entry.initializeWindowStage({ name: 'current', getMainWindow: async () => nativeWindow }); await tick();
     assert.deepEqual(calls, ['detach', 'detach', 'on', 'current']);
+  });
+
+  test('scene recommendations tailor queries per tool, prioritize wearable apps, and avoid repeats', () => {
+    const { buildRecommendationPlan, sampleRecommendations } = load(sourcePath('domain/discovery/RecommendationStrategy.ets'));
+    const wearable = buildRecommendationPlan('wearable', () => 0.5);
+    assert.equal(wearable.mode, 'wearableQuery');
+    assert.deepEqual(Array.from(wearable.expression.or, item => item.value), ['7', '9']);
+    assert.ok(wearable.advancedQuery.page >= 1 && wearable.advancedQuery.page <= 4);
+
+    const privacy = buildRecommendationPlan('privacy', () => 0.9);
+    assert.equal(privacy.mode, 'appsPage');
+    assert.equal(privacy.pageQuery.excludeHuawei, true);
+    assert.equal(privacy.pageQuery.excludeAtomic, true);
+    assert.ok(['download_count', 'total_star_rating_count'].includes(privacy.pageQuery.sort));
+
+    const appinfo = buildRecommendationPlan('appinfo', () => 0.4);
+    assert.equal(appinfo.mode, 'appsPage');
+    assert.equal(appinfo.pageQuery.excludeHuawei, true);
+    assert.ok(['release_date', 'updated_at', 'listed_at'].includes(appinfo.pageQuery.sort));
+
+    const search = buildRecommendationPlan('search', () => 0.1);
+    assert.equal(search.mode, 'appsPage');
+    assert.equal(search.pageQuery.excludeHuawei, true);
+    assert.ok(['download_count', 'average_rating', 'listed_at'].includes(search.pageQuery.sort));
+
+    const pool = [
+      { app_id: 'w-hw', developer_name: '华为软件技术有限公司', main_device_codes: ['7'] },
+      { app_id: 'w-1', developer_name: '开发者A', main_device_codes: ['7'] },
+      { app_id: 'w-1', developer_name: '开发者A', main_device_codes: ['7'] },
+      { app_id: 'w-2', developer_name: '开发者B', main_device_codes: ['0', '7'] },
+      { app_id: 'w-3', developer_name: '开发者C', main_device_codes: ['7'] },
+      { app_id: 'lite', developer_name: '开发者D', main_device_codes: ['9'] },
+    ];
+    const picked = sampleRecommendations(pool, 3, ['w-1'], 'wearable', () => 0.25);
+    assert.equal(picked.length, 3);
+    assert.deepEqual(Array.from(picked, a => a.app_id).sort(), ['w-2', 'w-3', 'w-hw']);
+
+    let seq = 0;
+    const rngA = () => ((seq++ * 0.17) % 1);
+    seq = 3;
+    const rngB = () => ((seq++ * 0.43) % 1);
+    const generalPool = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ app_id: id, developer_name: '第三方' }));
+    const orderA = sampleRecommendations(generalPool, 4, [], 'privacy', rngA).map(a => a.app_id);
+    const orderB = sampleRecommendations(generalPool, 4, [], 'privacy', rngB).map(a => a.app_id);
+    assert.equal(new Set(orderA).size, 4);
+    assert.notDeepEqual(orderA, orderB);
   });
 };

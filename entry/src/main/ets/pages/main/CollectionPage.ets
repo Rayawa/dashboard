@@ -252,13 +252,17 @@ export struct CollectionPage {
                         onMove: (from: number, to: number): void => { this.moveItem(from, to); },
                         onPinch: (scale: number): void => this.zoom(scale) })
                 } else {
-                    Column() {
-                        if (this.loading || this.error) {
-                            BrowserStatus({ loading: this.loading, error: this.error, onRetry: (): void => { this.load(); } })
-                        } else {
-                            EmptyState({ message: this.selectedIndexes[0] === 1 ? '暂无收藏的开发者' : '暂无收藏的应用' })
+                    Scroll(this.scroller) {
+                        Column() {
+                            if (this.loading || this.error) {
+                                BrowserStatus({ loading: this.loading, error: this.error, onRetry: (): void => { this.load(); } })
+                            } else {
+                                EmptyState({ message: this.selectedIndexes[0] === 1 ? '暂无收藏的开发者' : '暂无收藏的应用' })
+                            }
                         }
-                    }.width('100%').padding({ top: this.managing ? 12 : 110, bottom: 110 })
+                        .width('100%').padding({ top: this.managing ? 12 : 110, bottom: 110 })
+                    }
+                    .width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Auto)
                 }
             }
             .width('100%').height('100%').constraintSize({ maxWidth: CONTENT_MAX_WIDTH })

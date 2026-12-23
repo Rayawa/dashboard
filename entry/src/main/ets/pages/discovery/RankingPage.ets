@@ -5,7 +5,7 @@ import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction'
 import { DiscoveryButtonStyle, DiscoverySelectStyle, DiscoveryToggleStyle } from '../../ui/theme/DiscoveryTheme';
 import { AdvancedSearchPanel } from '../../components/apps/AdvancedSearchPanel';
 import { DOWNLOAD_GROWTH_SEARCH_FIELDS, validateDownloadGrowthConditions } from '../../domain/search/SearchExpression';
-import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { hdsEffect } from '@kit.UIDesignKit';
 import { reputationSubtitle, reputationValue } from '../../domain/rankings/ReputationPresentation';
 import { latestDailyMaxRecords } from '../../domain/rankings/DailyRanking';
@@ -174,7 +174,9 @@ export struct RankingPage {
                 const result = await fetchDailyMaxDownloads(force, this.requestScope);
                 if (token !== this.token) return;
                 if (!result.data.success) throw new Error('每日记录暂不可用');
-                this.daily = latestDailyMaxRecords(result.data.data || []);
+                const records = latestDailyMaxRecords(result.data.data || []);
+                this.total = records.length;
+                this.daily = records.slice((this.page - 1) * DISCOVERY_PAGE_SIZE, this.page * DISCOVERY_PAGE_SIZE);
                 this.stale = result.stale;
             } else {
                 const result = await fetchCategoryGrowth({ kind, days: this.days[this.period],
@@ -215,7 +217,7 @@ export struct RankingPage {
     }
     private titleMenus(): HdsNavigationMenuItemOptions[] {
         const menus: HdsNavigationMenuItemOptions[] = [
-            { content: { label: '筛选排行榜', icon: $r('sys.symbol.slider_horizontal_2_square'),
+            { content: { label: '筛选排行榜', icon: $r('sys.symbol.funnel'),
                 action: (): void => { this.interaction.activate('filter'); this.showFilters = true; } } },
             { content: { label: '刷新排行榜', icon: $r('sys.symbol.arrow_clockwise'), isEnabled: !this.loading,
                 action: (): void => { this.interaction.activate('refresh'); this.load(true); } } },
@@ -325,6 +327,7 @@ export struct RankingPage {
                             y: this.interaction.pressedKey === 'growth-adv' ? 0.97 : 1 })
                         .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'growth-adv',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'growth-adv'))
 
                         .onTouch((event: TouchEvent): void => this.interaction.touch('growth-adv', event))
                         .onClick((): void => {
@@ -471,7 +474,7 @@ export struct RankingPage {
             BrowserStatus({ enterSpeed: 2, loading: this.loading || !this.initialized, error: this.error, stale: this.stale, empty: this.initialized && this.empty(),
                 emptyText: this.kind() === 'reputation' && this.searchText.trim() ? '未找到匹配的应用' : '当前条件暂无可用数据', onRetry: (): void => { this.load(true); } })
             DiscoveryGrid({ content: (): void => { this.rows(); } })
-            if (this.kind() !== 'reputation' && this.kind() !== 'daily') {
+            if (this.kind() !== 'reputation') {
                 BrowserPagination({ enterSpeed: 2, page: this.page, total: this.total, pageSize: DISCOVERY_PAGE_SIZE,
                     loading: this.loading, onPage: (page: number): void => { this.page = page; this.load(false); } })
             }

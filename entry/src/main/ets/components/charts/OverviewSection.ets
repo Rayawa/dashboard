@@ -9,7 +9,7 @@ import { OVERVIEW_COLLAPSED_SDK_COUNT, MIN_PRESS_FEEDBACK_MS } from '../../confi
 import { hdsEffect } from '@kit.UIDesignKit';
 import { getContinuationState, setContinuationOverviewState } from '../../state/appState';
 import { fetchApiHistory, fetchRatingDistribution, fetchSdkDistribution } from '../../services/api/MarketApi';
-import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
 import { AdvancedSearchPanel } from '../apps/AdvancedSearchPanel';
@@ -30,7 +30,7 @@ export struct OverviewSection {
         if (!this.active) {
             this.requestScope.cancel(); this.loadToken++; this.loading = false; this.pendingLoads = 0;
             this.reloadAfterCurrent = false; this.endControlPress(true); this.filterInteraction.dispose();
-            if (this.reloadTimer >= 0) clearTimeout(this.reloadTimer);
+            if (this.reloadTimer >= 0) { clearTimeout(this.reloadTimer); this.reloadTimer = -1; }
             return;
         }
         if (this.requestScope.cancelled) this.requestScope = new RequestScope();
@@ -107,7 +107,7 @@ export struct OverviewSection {
     aboutToDisappear(): void {
         this.requestScope.cancel();
         this.alive = false; this.loadToken++;
-        if (this.reloadTimer >= 0) clearTimeout(this.reloadTimer);
+        if (this.reloadTimer >= 0) { clearTimeout(this.reloadTimer); this.reloadTimer = -1; }
         this.loading = false; this.reloadAfterCurrent = false;
         this.endControlPress(true);
         this.filterInteraction.dispose();
@@ -301,6 +301,7 @@ export struct OverviewSection {
                             .visualEffect(pressVisualEffect(
                                 this.pressedControl === label,
                                 hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                            .compositingFilter(pressLightFieldFilter(this.pressedControl === label))
                             .onTouch((event: TouchEvent): void => {
                                 if (event.type === TouchType.Down) this.beginControlPress(label);
                                 else if (event.type === TouchType.Up) {
@@ -351,6 +352,7 @@ export struct OverviewSection {
                         .animation({ duration: 120, curve: Curve.EaseOut })
                         .visualEffect(pressVisualEffect(this.pressedControl === 'sdk-expand',
                             hdsEffect.PointLightIlluminatedType.BORDER, 5, 84))
+                        .compositingFilter(pressLightFieldFilter(this.pressedControl === 'sdk-expand'))
                         .onTouch((event: TouchEvent): void => {
                             if (event.type === TouchType.Down) this.beginControlPress('sdk-expand');
                             else if (event.type === TouchType.Up) {
@@ -414,7 +416,8 @@ export struct OverviewSection {
             }
         }
     }
-    private failed(name: string, error: Error): void {
+    private failed(token: number, name: string, error: Error): void {
+        if (!this.alive || token !== this.loadToken) return;
         if (this.filterExpression && name !== 'API 版本历史') this.filterFailed = true;
         console.error('[Dashboard][component/charts/OverviewSection][ERROR]', `${name}加载失败: ${error.message}`);
     }
@@ -422,15 +425,21 @@ export struct OverviewSection {
         this.filterExpression = expression;
         this.filterFailed = false;
         this.filterExpanded = false;
-        this.load(false);
+        this.load(false, true);
     }
     private clearDistributionFilter(): void {
         this.filterExpression = undefined;
         this.filterFailed = false;
-        this.load(false);
+        this.load(false, true);
     }
-    private load(force: boolean): void {
+    private load(force: boolean, replace: boolean = false): void {
         if (!this.alive || !this.active) return;
+        if (replace) {
+            force = force || this.reloadAfterCurrent || this.reloadTimer >= 0;
+            if (this.reloadTimer >= 0) { clearTimeout(this.reloadTimer); this.reloadTimer = -1; }
+            this.requestScope.cancel(); this.requestScope = new RequestScope();
+            this.loading = false; this.loaded = false; this.reloadAfterCurrent = false;
+        }
         if (this.loading) {
             this.reloadAfterCurrent = this.reloadAfterCurrent || force;
             return;
@@ -450,19 +459,19 @@ export struct OverviewSection {
             this.ratingChart = { title: '应用评分分布', labels: ['5 星', '4 星', '3 星', '2 星', '1 星与无评分'],
                 values, total: values.reduce((sum: number, value: number) => sum + value, 0) };
             this.fromCache = this.fromCache || result.stale;
-        }).catch((error: Error) => this.failed('评分分布', error)).finally(() => this.finish(token));
+        }).catch((error: Error) => this.failed(token, '评分分布', error)).finally(() => this.finish(token));
         fetchSdkDistribution('min_sdk', force, this.requestScope, expression).then((result) => {
             if (!this.alive || token !== this.loadToken) return;
             if (!result.data.success || !result.data.data) throw new Error('最低 SDK 接口未返回有效数据');
             this.minSdkChart = this.distribution('最低 SDK 分布', result.data.data as number[][]);
             this.fromCache = this.fromCache || result.stale;
-        }).catch((error: Error) => this.failed('最低 SDK 分布', error)).finally(() => this.finish(token));
+        }).catch((error: Error) => this.failed(token, '最低 SDK 分布', error)).finally(() => this.finish(token));
         fetchSdkDistribution('target_sdk', force, this.requestScope, expression).then((result) => {
             if (!this.alive || token !== this.loadToken) return;
             if (!result.data.success || !result.data.data) throw new Error('目标 SDK 接口未返回有效数据');
             this.targetSdkChart = this.distribution('目标 SDK 分布', result.data.data as number[][]);
             this.fromCache = this.fromCache || result.stale;
-        }).catch((error: Error) => this.failed('目标 SDK 分布', error)).finally(() => this.finish(token));
+        }).catch((error: Error) => this.failed(token, '目标 SDK 分布', error)).finally(() => this.finish(token));
         fetchApiHistory(force, this.requestScope).then((result) => {
             if (!this.alive || token !== this.loadToken) return;
             if (!result.data.success || !result.data.data) throw new Error('API 历史接口未返回有效数据');
@@ -479,7 +488,7 @@ export struct OverviewSection {
             }
             this.apiKeys = Object.keys(discovered).sort(compareSdkLabels);
             this.fromCache = this.fromCache || result.stale;
-        }).catch((error: Error) => this.failed('API 版本历史', error)).finally(() => this.finish(token));
+        }).catch((error: Error) => this.failed(token, 'API 版本历史', error)).finally(() => this.finish(token));
     }
 
     build() {
@@ -507,6 +516,7 @@ export struct OverviewSection {
                             y: this.filterInteraction.pressedKey === 'chart-filter' ? 0.97 : 1 })
                         .visualEffect(pressVisualEffect(this.filterInteraction.pressedKey === 'chart-filter',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                        .compositingFilter(pressLightFieldFilter(this.filterInteraction.pressedKey === 'chart-filter'))
 
                         .onTouch((event: TouchEvent): void => this.filterInteraction.touch('chart-filter', event))
                         .onClick((): void => {

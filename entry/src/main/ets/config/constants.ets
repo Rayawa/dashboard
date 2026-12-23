@@ -17,7 +17,11 @@ export const STORAGE_KEY_LIGHT_FIELD_LEVEL = 'lightFieldLevel';
 export const STORAGE_KEY_HOLD_CHECK = 'holdCheckON';
 export const STORAGE_KEY_BUTTON_RIGHT = 'buttonPositionRIGHT';
 export const STORAGE_KEY_IMMERSIVE_MATERIAL_LEVEL = 'immersiveMaterialLevel';
+export const STORAGE_KEY_SHOW_DISCOVERY_QUERY_TOOLS = 'showDiscoveryQueryTools';
 export const STORAGE_KEY_SEARCH_HISTORY = 'searchHistory';
+export const STORAGE_KEY_QUERY_HISTORY_PRIVACY = 'queryHistoryPrivacy';
+export const STORAGE_KEY_QUERY_HISTORY_WEARABLE = 'queryHistoryWearable';
+export const STORAGE_KEY_QUERY_HISTORY_APPINFO = 'queryHistoryAppInfo';
 export const APP_STATE_KEY_FOREGROUND = 'applicationActive';
 export const APP_STATE_KEY_PAGE_URL = 'pageUrl';
 export const APP_STATE_KEY_SCROLL_DISTANCE = 'scrollDistance';
@@ -42,6 +46,8 @@ export const DEFAULT_HOLD_CHECK_ENABLED = false;
 export const DEFAULT_BUTTON_RIGHT = false;
 // hdsMaterial.MaterialLevel.GENTLE；保持为数字，避免存储层依赖 UI Design Kit。
 export const DEFAULT_IMMERSIVE_MATERIAL_LEVEL = 1;
+export const DEFAULT_SHOW_DISCOVERY_QUERY_TOOLS = false;
+export const DEVELOPER_OPTIONS_PASSWORD = 'miaomiao.rs';
 export const DEFAULT_WINDOW_WIDTH = 1260;
 export const DEFAULT_WINDOW_HEIGHT = 2224;
 export const DEFAULT_SCROLL_DISTANCE = 0;
@@ -133,8 +139,8 @@ export const NEXTStoreURL = new URL("https://next.vcck.cn/#/");
 export const FANGZHOU_URL = new URL("https://fangzhou.club/");
 
 // dev
-export const APP_VERSION: string = "3.2.0";
-export const APP_BUILD_NUMBER: number = 30200001;
+export const APP_VERSION: string = "3.3.0";
+export const APP_BUILD_NUMBER: number = 30300001;
 export const APP_BUNDLE_NAME: string = "top.rayawa.dashboard"
 export const SAPIBaseURL = new URL("/api/v0/", SBaseURL);
 export const MEOW_CHANNEL_URL = new URL("https://www.chuckfang.com/MeoW/appLinking?channelId=8bbba7f53bf9458284a41d04f295450b");
@@ -229,6 +235,7 @@ export const SUBMIT_PLATFORM: string = `ray_dashboard/${APP_VERSION}-${deviceInf
 export const ROUTE_RANKINGS = 'MarketRankingsPage';
 export const ROUTE_APP_COLLECTION = 'AppCollectionPage';
 export const ROUTE_TOPICS = 'TopicsPage';
+export const ROUTE_COLLECTION_MANAGEMENT = 'CollectionManagementPage';
 export const ROUTE_INVITE_RECORDS = 'InviteRecordsPage';
 export const ROUTE_INVITE_DETAIL = 'InviteDetailPage';
 export const ROUTE_PRIVACY_QUERY = 'PrivacyQueryPage';

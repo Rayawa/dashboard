@@ -1,5 +1,6 @@
 import { HdsListItem, HdsSwipeActionOptions } from '@kit.UIDesignKit';
 import { AppSummaryRow } from '../discovery/AppSummaryRow';
+import { DiscoveryGrid } from '../discovery/DiscoveryGrid';
 import { openDiscoveryApp, openAppCollection } from '../../ui/navigation/discoveryNavigation';
 import { showAppEntryActions } from '../../ui/interaction/AppEntryActions';
 import { scrollByAxis } from '../../ui/interaction/scroll';
@@ -13,6 +14,7 @@ export struct CollectionList {
     @Prop developers: FollowedDeveloper[] = [];
     @Prop selectedIndex: number = 0;
     @Prop managing: boolean = false;
+    @Prop parentScroll: boolean = false;
     @Prop interactive: boolean = true;
     @Prop selectedIds: string[] = [];
     @Prop columns: number = 2;
@@ -96,7 +98,30 @@ export struct CollectionList {
         }.width('100%').enabled(this.interactive)
     }
 
-    build() {
+    @Builder
+    private pageGridItems(): void {
+        if (this.selectedIndex === 1) {
+            ForEach(this.developers, (developer: FollowedDeveloper) => {
+                GridCol() {
+                    this.developerRow(developer)
+                }
+            }, (developer: FollowedDeveloper) => developer.developerId)
+        } else {
+            ForEach(this.apps, (app: SavedApp) => {
+                GridCol() {
+                    this.appRow(app)
+                }
+            }, (app: SavedApp) => app.appId)
+        }
+    }
+
+    @Builder
+    private pageRows(): void {
+        DiscoveryGrid({ content: (): void => { this.pageGridItems(); } })
+    }
+
+    @Builder
+    private tabList(): void {
         List({ space: 10, scroller: this.scroller }) {
             if (this.selectedIndex === 1) {
                 if (this.managing) {
@@ -129,5 +154,13 @@ export struct CollectionList {
         .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }).scrollBar(BarState.Auto)
         .onAxisEvent((event: AxisEvent): void => scrollByAxis(this.scroller, event))
         .parallelGesture(PinchGesture({ fingers: 2 }).onActionEnd((event: GestureEvent): void => this.onPinch(event.scale)))
+    }
+
+    build() {
+        if (this.parentScroll) {
+            this.pageRows()
+        } else {
+            this.tabList()
+        }
     }
 }

@@ -1,13 +1,14 @@
 import type { UpdateLog } from '../../models/updateLogTypes';
 import { curves } from '@kit.ArkUI';
 import { hdsEffect } from '@kit.UIDesignKit';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 
 @Component
 export struct UpdateLogCard {
     @Prop log: UpdateLog = { version: '', date: '', type: 'release', items: [] };
     @Prop animStep: number = 0;
     @Prop enterStep: number = 1;
+    @Prop cardWidth: Length = '90%';
     @State private pressed: boolean = false;
 
     build() {
@@ -58,11 +59,12 @@ export struct UpdateLogCard {
         .borderRadius(16)
         .backgroundColor($r('app.color.background'))
         .shadow({ radius: 8, color: $r('app.color.v3_shadow'), offsetX: 0, offsetY: 2 })
-        .width('90%')
+        .width(this.cardWidth)
         .margin({ bottom: 16 })
         .scale({ x: this.pressed ? 0.985 : 1, y: this.pressed ? 0.985 : 1 })
         .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
         .visualEffect(pressVisualEffect(this.pressed, hdsEffect.PointLightIlluminatedType.BORDER))
+        .compositingFilter(pressLightFieldFilter(this.pressed))
         .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) this.pressed = true;
             else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.pressed = false;

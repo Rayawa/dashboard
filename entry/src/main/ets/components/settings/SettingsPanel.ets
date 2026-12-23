@@ -4,6 +4,7 @@ import { common } from '@kit.AbilityKit';
 import {
     getDeviceName, setImmersiveMaterialLevel, setLightFieldLevel, setUsername, setVibrationLevel
 } from '../../services/storage/storage';
+import { isHdrLightFieldSupported } from '../../ui/theme/visualEffects';
 import { clearCompleteCache, getCacheSizeBytes } from '../../services/cache/CacheService';
 import { formatStorageSize } from '../../utils/format/format';
 import { showToastSafely } from '../../ui/feedback/safeUi';
@@ -29,6 +30,7 @@ export struct SettingsPanel {
     @State cacheSize: string = '计算中…';
     @State private contentWidth: number = 0;
     private readonly vibrationSupported: boolean = vibration.isSupported();
+    private attemptedUnsupportedHighLight: boolean = false;
     private cacheSizeTimer: number = -1;
     private cacheSizeToken: number = 0;
     private alive: boolean = false;
@@ -367,6 +369,9 @@ export struct SettingsPanel {
         if (this.lightFieldLevel === 0) {
             return '暗淡';
         }
+        if (this.lightFieldLevel === 2) {
+            return '高亮';
+        }
         return '明亮';
     }
 
@@ -377,15 +382,41 @@ export struct SettingsPanel {
         });
     }
 
+    private showLightFieldPrompt(message: string): void {
+        showToastSafely(this.getUIContext().getPromptAction(), message, 4000, 'Settings');
+    }
+
     private onLightFieldLevelChange(value: number, mode: SliderChangeMode): void {
+        const nextLevel = Math.round(value);
+        if (mode === SliderChangeMode.Begin) {
+            this.attemptedUnsupportedHighLight = false;
+            return;
+        }
+
+        if (!isHdrLightFieldSupported() && nextLevel === 2) {
+            this.attemptedUnsupportedHighLight = true;
+        }
+
         if (mode !== SliderChangeMode.Click && mode !== SliderChangeMode.End) {
             return;
         }
 
         vibration.dotVibration();
-        const nextLevel = Math.round(value);
+        if (!isHdrLightFieldSupported() &&
+            (nextLevel === 2 || this.attemptedUnsupportedHighLight)) {
+            this.lightFieldLevel = 1;
+            this.persistLightFieldLevel(1);
+            this.showLightFieldPrompt('当前设备不支持全局HDR功能');
+            this.attemptedUnsupportedHighLight = false;
+            return;
+        }
+
         this.lightFieldLevel = nextLevel;
         this.persistLightFieldLevel(nextLevel);
+        if (nextLevel === 2) {
+            this.showLightFieldPrompt('光场视效将以HDR显示，该功能会显著提升亮度与功耗，部分设备不支持');
+        }
+        this.attemptedUnsupportedHighLight = false;
     }
 
     @Builder
@@ -426,7 +457,7 @@ export struct SettingsPanel {
                 Slider({
                     value: $$this.lightFieldLevel,
                     min: 0,
-                    max: 1,
+                    max: 2,
                     step: 1,
                     style: SliderStyle.InSet,
                 })
@@ -439,11 +470,12 @@ export struct SettingsPanel {
                     .onChange((value: number, mode: SliderChangeMode): void => {
                         this.onLightFieldLevelChange(value, mode);
                     })
-                    .accessibilityText(`光场视效，当前${this.lightFieldLevelName()}，共两档`)
+                    .accessibilityText(`光场视效，当前${this.lightFieldLevelName()}，共三档`)
 
                 Row() {
                     this.lightFieldLevelLabel('暗淡', 0)
                     this.lightFieldLevelLabel('明亮', 1)
+                    this.lightFieldLevelLabel('高亮', 2)
                 }
                 .width(190)
                 .justifyContent(FlexAlign.SpaceBetween)
@@ -462,11 +494,20 @@ export struct SettingsPanel {
         Text(label)
             .fontSize(12)
             .fontWeight(this.lightFieldLevel === level ? FontWeight.Medium : FontWeight.Regular)
-            .fontColor(this.lightFieldLevel === level ?
-                $r('app.color.diff_content') : $r('app.color.v3_text_secondary'))
+            .fontColor(level === 2 && !isHdrLightFieldSupported() ?
+                $r('app.color.v3_text_secondary') :
+                this.lightFieldLevel === level ?
+                    $r('app.color.diff_content') : $r('app.color.v3_text_secondary'))
+            .opacity(level === 2 && !isHdrLightFieldSupported() ? 0.55 : 1)
+            .decoration({
+                type: level === 2 && !isHdrLightFieldSupported() ?
+                    TextDecorationType.LineThrough : TextDecorationType.None,
+                color: $r('app.color.v3_text_secondary'),
+            })
             .width(40)
             .textAlign(TextAlign.Center)
-            .accessibilityText(`${label}光场${this.lightFieldLevel === level ? '，已选择' : ''}`)
+            .accessibilityText(`${label}光场${this.lightFieldLevel === level ? '，已选择' : ''}${
+                level === 2 && !isHdrLightFieldSupported() ? '，当前设备不支持' : ''}`)
     }
 
     private materialLevelName(): string {

@@ -3,8 +3,9 @@ import { HdsNavigationMenuItemOptions, hdsEffect } from '@kit.UIDesignKit';
 import { RequestScope } from '../../services/cache/CachedRequest';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoveryButtonStyle, DiscoverySelectStyle } from '../../ui/theme/DiscoveryTheme';
-import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
+import { DiscoveryGrid } from '../../components/discovery/DiscoveryGrid';
 import { BrowserPagination, BrowserStatus } from '../../components/discovery/BrowserControls';
 import { AppIcon } from '../../components/apps/AppIcon';
 import { openInviteDetail } from '../../ui/navigation/discoveryNavigation';
@@ -46,6 +47,7 @@ export struct InviteRecordsPage {
     @State private loading: boolean = false;
     @State private error: string = '';
     @State private stale: boolean = false;
+    @State private contentWidth: number = 0;
     @State private queryText: string = '';
     @State private appliedQuery: string = '';
     @State private statusIndex: number = 0;
@@ -258,6 +260,7 @@ export struct InviteRecordsPage {
             y: this.interaction.pressedKey === `invite-${item.task_id}` ? 0.985 : 1 })
         .visualEffect(pressVisualEffect(this.interaction.pressedKey === `invite-${item.task_id}`,
             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `invite-${item.task_id}`))
 
         .onTouch((event: TouchEvent): void => this.interaction.touch(`invite-${item.task_id}`, event))
         .onClick((): void => {
@@ -372,6 +375,7 @@ export struct InviteRecordsPage {
                             y: this.interaction.pressedKey === 'submit-go' ? 0.97 : 1 })
                         .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'submit-go',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'submit-go'))
 
                         .onTouch((event: TouchEvent): void => this.interaction.touch('submit-go', event))
                         .onClick((): void => { this.interaction.activate('submit-go'); this.handleSubmit(); })
@@ -384,42 +388,86 @@ export struct InviteRecordsPage {
     }
 
     @Builder
+    private inviteRows(): void {
+        ForEach(this.items, (item: StoredInviteTaskSummary) => {
+            GridCol() {
+                this.inviteCard(item)
+            }
+        }, (item: StoredInviteTaskSummary) => `${item.app_id}-${item.task_id}`)
+    }
+
+    @Builder
     private content(): void {
         Column({ space: 12 }) {
-            Row({ space: 8 }) {
-                TextInput({ text: this.queryText, placeholder: '搜索应用名、App ID 或 Task ID' })
-                    .layoutWeight(1).height(40).fontSize(14).borderRadius(12)
-                    .backgroundColor($r('app.color.v3_surface'))
-                    .border({ width: 1, color: $r('app.color.nd_card_border') })
-                    .onChange((value: string): void => { this.queryText = value; })
-                    .onSubmit((): void => { this.applySearch(); })
-                    .accessibilityText('搜索邀测应用关键字')
-                Button('搜索', { stateEffect: false }).height(40).fontSize(13)
-                    .attributeModifier(new DiscoveryButtonStyle(this.interaction.pressedKey === 'invite-search'))
-                    .onTouch((event: TouchEvent): void => this.interaction.touch('invite-search', event))
-                    .onClick((): void => { this.interaction.activate('invite-search'); this.applySearch(); })
-                    .accessibilityText('执行邀测搜索')
-            }.width('100%')
-            Row({ space: 8 }) {
-                Select(this.statusOptions).selected(this.statusIndex).value(this.statusOptions[this.statusIndex].value)
-                    .layoutWeight(1).height(38)
-                    .attributeModifier(new DiscoverySelectStyle(this.interaction.pressedKey === 'invite-status'))
-                    .onTouch((event: TouchEvent): void => this.interaction.touch('invite-status', event))
-                    .onSelect((index: number): void => {
-                        this.interaction.activate('invite-status');
-                        this.statusIndex = index; this.page = 1; this.load(false);
-                    })
-                    .accessibilityText(`筛选任务状态，当前${this.statusOptions[this.statusIndex].value}`)
-                Select(this.listedOptions).selected(this.listedIndex).value(this.listedOptions[this.listedIndex].value)
-                    .layoutWeight(1).height(38)
-                    .attributeModifier(new DiscoverySelectStyle(this.interaction.pressedKey === 'invite-listed'))
-                    .onTouch((event: TouchEvent): void => this.interaction.touch('invite-listed', event))
-                    .onSelect((index: number): void => {
-                        this.interaction.activate('invite-listed');
-                        this.listedIndex = index; this.page = 1; this.load(false);
-                    })
-                    .accessibilityText(`筛选上架状态，当前${this.listedOptions[this.listedIndex].value}`)
-            }.width('100%')
+            if (this.contentWidth >= 840) {
+                Row({ space: 8 }) {
+                    TextInput({ text: this.queryText, placeholder: '搜索应用名、App ID 或 Task ID' })
+                        .layoutWeight(1).height(40).fontSize(14).borderRadius(12)
+                        .backgroundColor($r('app.color.v3_surface'))
+                        .border({ width: 1, color: $r('app.color.nd_card_border') })
+                        .onChange((value: string): void => { this.queryText = value; })
+                        .onSubmit((): void => { this.applySearch(); })
+                        .accessibilityText('搜索邀测应用关键字')
+                    Button('搜索', { stateEffect: false }).height(40).fontSize(13)
+                        .attributeModifier(new DiscoveryButtonStyle(this.interaction.pressedKey === 'invite-search'))
+                        .onTouch((event: TouchEvent): void => this.interaction.touch('invite-search', event))
+                        .onClick((): void => { this.interaction.activate('invite-search'); this.applySearch(); })
+                        .accessibilityText('执行邀测搜索')
+                    Select(this.statusOptions).selected(this.statusIndex).value(this.statusOptions[this.statusIndex].value)
+                        .height(40).constraintSize({ minWidth: 120 })
+                        .attributeModifier(new DiscoverySelectStyle(this.interaction.pressedKey === 'invite-status'))
+                        .onTouch((event: TouchEvent): void => this.interaction.touch('invite-status', event))
+                        .onSelect((index: number): void => {
+                            this.interaction.activate('invite-status');
+                            this.statusIndex = index; this.page = 1; this.load(false);
+                        })
+                        .accessibilityText(`筛选任务状态，当前${this.statusOptions[this.statusIndex].value}`)
+                    Select(this.listedOptions).selected(this.listedIndex).value(this.listedOptions[this.listedIndex].value)
+                        .height(40).constraintSize({ minWidth: 120 })
+                        .attributeModifier(new DiscoverySelectStyle(this.interaction.pressedKey === 'invite-listed'))
+                        .onTouch((event: TouchEvent): void => this.interaction.touch('invite-listed', event))
+                        .onSelect((index: number): void => {
+                            this.interaction.activate('invite-listed');
+                            this.listedIndex = index; this.page = 1; this.load(false);
+                        })
+                        .accessibilityText(`筛选上架状态，当前${this.listedOptions[this.listedIndex].value}`)
+                }.width('100%')
+            } else {
+                Row({ space: 8 }) {
+                    TextInput({ text: this.queryText, placeholder: '搜索应用名、App ID 或 Task ID' })
+                        .layoutWeight(1).height(40).fontSize(14).borderRadius(12)
+                        .backgroundColor($r('app.color.v3_surface'))
+                        .border({ width: 1, color: $r('app.color.nd_card_border') })
+                        .onChange((value: string): void => { this.queryText = value; })
+                        .onSubmit((): void => { this.applySearch(); })
+                        .accessibilityText('搜索邀测应用关键字')
+                    Button('搜索', { stateEffect: false }).height(40).fontSize(13)
+                        .attributeModifier(new DiscoveryButtonStyle(this.interaction.pressedKey === 'invite-search'))
+                        .onTouch((event: TouchEvent): void => this.interaction.touch('invite-search', event))
+                        .onClick((): void => { this.interaction.activate('invite-search'); this.applySearch(); })
+                        .accessibilityText('执行邀测搜索')
+                }.width('100%')
+                Row({ space: 8 }) {
+                    Select(this.statusOptions).selected(this.statusIndex).value(this.statusOptions[this.statusIndex].value)
+                        .layoutWeight(1).height(38)
+                        .attributeModifier(new DiscoverySelectStyle(this.interaction.pressedKey === 'invite-status'))
+                        .onTouch((event: TouchEvent): void => this.interaction.touch('invite-status', event))
+                        .onSelect((index: number): void => {
+                            this.interaction.activate('invite-status');
+                            this.statusIndex = index; this.page = 1; this.load(false);
+                        })
+                        .accessibilityText(`筛选任务状态，当前${this.statusOptions[this.statusIndex].value}`)
+                    Select(this.listedOptions).selected(this.listedIndex).value(this.listedOptions[this.listedIndex].value)
+                        .layoutWeight(1).height(38)
+                        .attributeModifier(new DiscoverySelectStyle(this.interaction.pressedKey === 'invite-listed'))
+                        .onTouch((event: TouchEvent): void => this.interaction.touch('invite-listed', event))
+                        .onSelect((index: number): void => {
+                            this.interaction.activate('invite-listed');
+                            this.listedIndex = index; this.page = 1; this.load(false);
+                        })
+                        .accessibilityText(`筛选上架状态，当前${this.listedOptions[this.listedIndex].value}`)
+                }.width('100%')
+            }
             if (this.total > 0) {
                 Text(`共收录 ${this.total} 款应用（${this.totalTasks} 个测试任务），按应用聚合展示。`)
                     .fontSize(12).fontColor($r('app.color.v3_text_secondary')).width('100%')
@@ -427,12 +475,12 @@ export struct InviteRecordsPage {
             BrowserStatus({ enterSpeed: 2, loading: this.loading, error: this.error, stale: this.stale,
                 empty: this.items.length === 0, emptyText: '暂无匹配的邀请测试记录',
                 onRetry: (): void => { this.load(true); } })
-            ForEach(this.items, (item: StoredInviteTaskSummary) => {
-                this.inviteCard(item)
-            }, (item: StoredInviteTaskSummary) => `${item.app_id}-${item.task_id}`)
+            DiscoveryGrid({ content: (): void => { this.inviteRows(); } })
             BrowserPagination({ enterSpeed: 2, page: this.page, total: this.total, pageSize: DISCOVERY_PAGE_SIZE,
                 loading: this.loading, onPage: (page: number): void => { this.page = page; this.load(false); } })
-        }.width('100%')
+        }
+        .width('100%')
+        .onAreaChange((_old: Area, area: Area): void => { this.contentWidth = Number(area.width); })
     }
 
     build() {

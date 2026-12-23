@@ -3,7 +3,7 @@ import { formatDateTime, formatDuration, formatExactCount } from '../../utils/fo
 import type { SyncStatusInfo } from '../../models/types';
 import { durationSeconds } from '../../domain/market/SyncStatus';
 import { cancelStaggerEnterAnimation, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 
 @Component
@@ -168,6 +168,7 @@ export struct SyncStatusCard {
         .scale({ x: this.interaction.pressedKey === 'sync-card' ? 0.985 : 1,
             y: this.interaction.pressedKey === 'sync-card' ? 0.985 : 1 })
         .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'sync-card', hdsEffect.PointLightIlluminatedType.BORDER))
+        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'sync-card'))
 
         .onTouch((event: TouchEvent): void => this.interaction.touch('sync-card', event))
         .opacity(this.animStep >= 1 ? 1 : 0)

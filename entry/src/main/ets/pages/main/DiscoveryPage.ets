@@ -2,6 +2,7 @@ import { hdsEffect } from '@kit.UIDesignKit';
 import {
     CONTENT_MAX_WIDTH,
     CONTINUATION_ROUTE_MAIN,
+    DEFAULT_SHOW_DISCOVERY_QUERY_TOOLS,
     MAIN_TAB_DISCOVERY,
     RESPONSIVE_BREAKPOINT_LARGE,
     RESPONSIVE_BREAKPOINT_MEDIUM,
@@ -9,7 +10,7 @@ import {
 import { DiscoveryEnter } from '../../components/discovery/DiscoveryEnter';
 import { DiscoveryShortcuts } from '../../components/discovery/DiscoveryShortcuts';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
-import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import {
     openInviteRecords,
     openLiveAppInfo,
@@ -45,6 +46,7 @@ export struct DiscoveryPage {
     @Consume('pageStack') private pageStack: NavPathStack;
     @Prop @Watch('onActiveChanged') active: boolean = false;
     @Prop @Watch('scrollToTop') scrollToTopVersion: number = 0;
+    @StorageLink('showDiscoveryQueryTools') private showDiscoveryQueryTools: boolean = DEFAULT_SHOW_DISCOVERY_QUERY_TOOLS;
     private scroller: Scroller = new Scroller();
     @State private interaction: DiscoveryInteraction = new DiscoveryInteraction(this.getUIContext());
     @State private isWideLayout: boolean = false;
@@ -283,6 +285,7 @@ export struct DiscoveryPage {
             5,
             84,
         ))
+        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `section-${item.key}`))
 
         .onTouch((event: TouchEvent): void => this.interaction.touch(`section-${item.key}`, event))
         .onClick((): void => {
@@ -338,6 +341,7 @@ export struct DiscoveryPage {
             5,
             84,
         ))
+        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `tool-${item.key}`))
 
         .onTouch((event: TouchEvent): void => this.interaction.touch(`tool-${item.key}`, event))
         .onClick((): void => {
@@ -388,6 +392,7 @@ export struct DiscoveryPage {
             5,
             84,
         ))
+        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `tool-${item.key}`))
 
         .onTouch((event: TouchEvent): void => this.interaction.touch(`tool-${item.key}`, event))
         .onClick((): void => {
@@ -471,7 +476,9 @@ export struct DiscoveryPage {
                 Blank().height(100)
                 DiscoveryShortcuts()
                 DiscoveryEnter({ order: 1, content: (): void => { this.sectionsCardBody(); } })
-                DiscoveryEnter({ order: 2, content: (): void => { this.toolboxCardBody(); } })
+                if (this.showDiscoveryQueryTools) {
+                    DiscoveryEnter({ order: 2, content: (): void => { this.toolboxCardBody(); } })
+                }
                 Blank().height(112)
             }
             .width('100%')
@@ -491,6 +498,6 @@ export struct DiscoveryPage {
         .onAreaChange((_oldValue: Area, newValue: Area): void => {
             this.isWideLayout = Number(newValue.width) >= 840;
         })
-        .accessibilityText('发现页，包含发现应用、精选版块和应用查询工具')
+        .accessibilityText(this.showDiscoveryQueryTools ? '发现页，包含发现应用、精选版块和应用查询工具' : '发现页，包含发现应用和精选版块')
     }
 }

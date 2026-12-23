@@ -143,15 +143,18 @@ export struct AppCollectionPage {
 
     private titleMenus(): HdsNavigationMenuItemOptions[] {
         const sort: HdsNavigationMenuItemOptions = {
-            content: { label: '排序', icon: $r('sys.symbol.slider_horizontal_2_square'),
+            content: { label: '筛选与排序', icon: $r('sys.symbol.sort'),
                 action: (): void => { this.chooseSort(); } },
         };
-        if (!(this.target.developerId || this.target.developerName)) {
-            return [sort, { content: { label: '刷新应用列表', icon: $r('sys.symbol.arrow_clockwise'),
+        const refresh: HdsNavigationMenuItemOptions = {
+            content: { label: '刷新应用列表', icon: $r('sys.symbol.arrow_clockwise'),
                 isEnabled: !this.loading, action: (): void => {
                     this.interaction.activate('refresh');
                     this.load(true);
-                } } }];
+                } },
+        };
+        if (!(this.target.developerId || this.target.developerName)) {
+            return [sort, refresh];
         }
         return [{ content: { label: '搜索本开发者的应用', icon: $r('sys.media.ohos_ic_public_search_filled'),
             action: (): void => {
@@ -164,7 +167,7 @@ export struct AppCollectionPage {
             } } },
         { content: { label: this.followed ? '取消收藏开发者' : '收藏开发者', icon: collectionStarIcon(this.followed),
             isEnabled: !this.saving && !!this.target.developerId,
-            action: (): void => { this.interaction.activate('follow'); this.follow(); } } }, sort];
+            action: (): void => { this.interaction.activate('follow'); this.follow(); } } }, sort, refresh];
     }
     @Builder
     private content(): void {

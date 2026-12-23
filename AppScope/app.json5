@@ -2,10 +2,10 @@
   "app": {
     "bundleName": "top.rayawa.dashboard",
     "vendor": "example",
-    "versionCode": 30200001,
+    "versionCode": 30300001,
     //  x     xx    xx       x     xx
     //大版本 中版本 小版本   r2rc1b0 build
-    "versionName": "3.2.0",
+    "versionName": "3.3.0",
     "icon": "$media:layered_image",
     "label": "$string:app_name"
   }

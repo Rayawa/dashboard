@@ -1,9 +1,10 @@
 import { hdsEffect } from '@kit.UIDesignKit';
-import { pressVisualEffect } from './visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from './visualEffects';
 
 function applyFeedback(attribute: CommonAttribute, pressed: boolean): void {
     attribute.scale({ x: pressed ? 0.97 : 1, y: pressed ? 0.97 : 1 })
-        .visualEffect(pressVisualEffect(pressed, hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84));
+        .visualEffect(pressVisualEffect(pressed, hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+        .compositingFilter(pressLightFieldFilter(pressed));
 }
 export class DiscoveryButtonStyle implements AttributeModifier<ButtonAttribute> {
     private pressed: boolean;

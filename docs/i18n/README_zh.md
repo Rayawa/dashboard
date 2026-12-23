@@ -8,8 +8,8 @@
 Dashboard应用看板是 `harmony_get_market` 的原生客户端。应用通过仓库后端提供的 `/api/v0` 接口查询 SDK、版本、分类、评分等公开应用信息，并保留 S 站 ArkWeb 入口。
 
 - 包名：`top.rayawa.dashboard`
-- 版本：`3.2.0`
-- 构建号：`30200001`
+- 版本：`3.3.0`
+- 构建号：`30300001`
 - 目标版本：`26.0.0`（HarmonyOS 7 / API 26）；最低兼容版本：`6.0.0(20)`（API 20）
 - 设备：phone、tablet、2in1
 - 当前开发分支：`v3.0.0(20)`
@@ -20,7 +20,7 @@ Dashboard应用看板是 `harmony_get_market` 的原生客户端。应用通过�
 
 1. **首页**：明确展示“应用总数 = 应用 + 元服务”，宽屏将信息、状态和最近收录内容左右排列。
 2. **收藏**：位于首页与详情之间，分段切换应用／开发者；横滑可取消收藏，长按进入多选可批量取消收藏或拖动排序，双指缩放可切换 2、3 或 4 列。
-3. **发现**：浏览榜单、专题、邀请测试、开发者及应用查询工具。
+3. **发现**：浏览发现应用、榜单、专题、邀请测试与开发者排行。
 4. **详情**：标题栏中固定显示概况/总表切换条；搜索通过共享元素展开，总表支持类型及字段筛选、排序和分页。
 5. **我的**：依次展示 AppIcon、中英文名称、设置、更多栏目、版本/版权/备案信息；教程仅保留在此页入口，避免与标题栏重复；“联系我们”使用可在遮罩点击后关闭的半模态页面。
 
@@ -36,9 +36,9 @@ Dashboard应用看板是 `harmony_get_market` 的原生客户端。应用通过�
 
 详情栏目的搜索按钮固定显示在标题栏。开发者应用页支持下拉刷新、搜索本开发者的应用与输入页码跳转。S 站可从「我的 → 友情链接」打开。
 
-## 3.2.0
+## 3.3.0
 
-新增口碑榜摘要与完整榜单，支持报告窗口、净样本门槛与两种得分排序。详情分块加载、截图窗口化、折线图线性绘制和按帧调度；搜索按页展示，总表使用懒加载与稳定行数据。优化启动、后台任务、滚动接续与缓存等待。完整用户更新日志内容见 `entry/src/main/ets/config/updateLogs.ets`。
+新增独立的「发现」主标签页（整合发现应用与口碑/每日/邀请测试/开发者版块）、首页实时同步状态与断线重连、累计评分榜、专题投稿以及邀请测试浏览、链接解析与投稿收录。重构支持 28 个字段的高级组合筛选，新增独立的收藏管理页，并在需密码验证的开发者选项中管理实验性功能开关。完整用户更新日志内容见 `entry/src/main/ets/config/updateLogs.ets`。
 
 桌面回归：`node scripts/test-performance.cjs` 与 `node scripts/test-discovery-feedback.cjs`。HAP 构建：`bash scripts/build.sh debug`；桌面算法验证不代替真机帧率与GPU分析。
 
@@ -112,7 +112,8 @@ entry/src/main/ets/
 ├── abilities/
 ├── pages/
 │   ├── Dashboard.ets
-│   ├── main/          HomePage, CollectionPage, AppsPage, MyPage
+│   ├── main/          HomePage, CollectionPage, DiscoveryPage, AppsPage, MyPage
+│   ├── collection/
 │   ├── search/
 │   ├── detail/
 │   ├── discovery/
@@ -122,7 +123,7 @@ entry/src/main/ets/
 ├── components/        common, apps, charts, collection, detail, discovery, home, ...
 ├── models/
 ├── domain/            apps, charts, collection, discovery, rankings, sdk, search
-├── services/          api, cache, sharing, storage, telemetry
+├── services/          api, cache, discovery, sharing, storage, telemetry
 ├── state/
 ├── config/
 ├── ui/                animation, charts, feedback, icons, interaction, navigation, theme

@@ -74,7 +74,7 @@ const styles = load('ui/theme/DiscoveryTheme.ets', {
   $r: name => name,
   require: name => {
     if (name === '@kit.UIDesignKit') return { hdsEffect: { PointLightIlluminatedType: { BORDER_CONTENT: 1 } } };
-    if (name.endsWith('/visualEffects')) return { pressVisualEffect: pressed => ({ pressed }) };
+    if (name.endsWith('/visualEffects')) return { pressVisualEffect: pressed => ({ pressed }), pressLightFieldFilter: pressed => ({ pressed }) };
     throw new Error(`Unexpected import: ${name}`);
   },
 });
@@ -83,14 +83,14 @@ for (const name of ['DiscoveryButtonStyle', 'DiscoverySelectStyle', 'DiscoveryTo
     const values = {};
     // The native AttributeModifier proxy throws for animation(); deliberately omit it here.
     const attribute = {};
-    for (const method of ['scale', 'visualEffect', 'backgroundColor', 'fontColor',
+    for (const method of ['scale', 'visualEffect', 'compositingFilter', 'backgroundColor', 'fontColor',
       'optionBgColor', 'optionFontColor', 'selectedOptionBgColor', 'selectedOptionFontColor']) {
       attribute[method] = value => { values[method] = value; return attribute; };
     }
     new styles[name](true).applyNormalAttribute(attribute);
     assert.equal(values.scale.x, .97); assert.equal(values.visualEffect.pressed, true);
     new styles[name](false).applyNormalAttribute(attribute);
-    assert.equal(values.scale.x, 1); assert.equal(values.visualEffect.pressed, false);
+    assert.equal(values.scale.x, 1); assert.equal(values.compositingFilter.pressed, false);
   });
 }
 console.log(`${count} feedback regression checks passed`);

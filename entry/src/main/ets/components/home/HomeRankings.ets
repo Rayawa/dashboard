@@ -7,7 +7,7 @@ import { hdsEffect } from '@kit.UIDesignKit';
 import { formatExactCount } from '../../utils/format/format';
 import type { DailyMaxDownloadApp, DeveloperRankingEntry } from '../../models/types';
 import { cancelStaggerEnterAnimation, contentEnterTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { vibration } from '../../utils/device/vibration';
 
 @Component
@@ -77,6 +77,8 @@ export struct HomeRankings {
                     .animation({ duration: 120, curve: Curve.EaseOut })
                     .visualEffect(pressVisualEffect(this.pressedItem === `app-${app.report_date}-${app.app_id}`,
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(
+                        this.pressedItem === `app-${app.report_date}-${app.app_id}`))
                     .onTouch((event: TouchEvent): void =>
                         this.updatePressed(`app-${app.report_date}-${app.app_id}`, event))
                     .gesture(LongPressGesture().onAction((): void => {
@@ -132,6 +134,8 @@ export struct HomeRankings {
                     .visualEffect(pressVisualEffect(
                         this.pressedItem === `developer-${developer.developerId}`,
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(
+                        this.pressedItem === `developer-${developer.developerId}`))
                     .onTouch((event: TouchEvent): void =>
                         this.updatePressed(`developer-${developer.developerId}`, event))
                     .onClick((): void => {

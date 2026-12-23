@@ -1,4 +1,5 @@
 import { EmptyState } from '../../components/common/EmptyState';
+import { CONTENT_MAX_WIDTH } from '../../config/constants';
 import { UPDATE_LOGS } from '../../config/updateLogs';
 import type { UpdateLog } from '../../models/updateLogTypes';
 import { UpdateLogCard } from '../../components/settings/UpdateLogCard';
@@ -27,6 +28,7 @@ struct AppLogPage {
     @StorageLink('vibrationLevel') vibrationLevel: number = 1;
     @StorageLink('immersiveMaterialLevel') immersiveMaterialLevel: number = HDS_MATERIAL_LEVEL_GENTLE;
     @State private animStep: number = 0;
+    @State private contentWidth: number = 0;
     private scroller: Scroller = new Scroller();
     private enterAnimationTimers: number[] = [];
     @State private showBeta: boolean = true;
@@ -67,18 +69,63 @@ struct AppLogPage {
         this.updateFilteredLogs();
     }
 
+    private leftLogs(): UpdateLog[] {
+        return this.filteredLogs.filter((_log: UpdateLog, index: number): boolean => index % 2 === 0);
+    }
+
+    private rightLogs(): UpdateLog[] {
+        return this.filteredLogs.filter((_log: UpdateLog, index: number): boolean => index % 2 === 1);
+    }
+
     build() {
         HdsNavDestination() {
             Scroll(this.scroller) {
                 Column() {
                     Blank().height(100).width('100%')
-                    Column() {
-                        ForEach(this.filteredLogs, (log: UpdateLog, index: number) => {
-                            UpdateLogCard({ log, animStep: this.animStep, enterStep: Math.min(index + 1, 5) })
-                        })
+                    if (this.contentWidth >= 840 && this.filteredLogs.length > 1) {
+                        Row({ space: 16 }) {
+                            Column() {
+                                ForEach(this.leftLogs(), (log: UpdateLog, index: number) => {
+                                    UpdateLogCard({
+                                        log,
+                                        animStep: this.animStep,
+                                        enterStep: Math.min(index * 2 + 1, 5),
+                                        cardWidth: '100%',
+                                    })
+                                })
+                            }
+                            .layoutWeight(1)
+                            .alignItems(HorizontalAlign.Center)
+                            Column() {
+                                ForEach(this.rightLogs(), (log: UpdateLog, index: number) => {
+                                    UpdateLogCard({
+                                        log,
+                                        animStep: this.animStep,
+                                        enterStep: Math.min(index * 2 + 2, 5),
+                                        cardWidth: '100%',
+                                    })
+                                })
+                            }
+                            .layoutWeight(1)
+                            .alignItems(HorizontalAlign.Center)
+                        }
+                        .width('100%')
+                        .alignItems(VerticalAlign.Top)
+                    } else if (this.filteredLogs.length > 0) {
+                        Column() {
+                            ForEach(this.filteredLogs, (log: UpdateLog, index: number) => {
+                                UpdateLogCard({
+                                    log,
+                                    animStep: this.animStep,
+                                    enterStep: Math.min(index + 1, 5),
+                                    cardWidth: '100%',
+                                })
+                            })
+                        }
+                        .width("100%")
+                        .constraintSize({ maxWidth: this.contentWidth >= 840 ? 720 : CONTENT_MAX_WIDTH })
+                        .alignItems(HorizontalAlign.Center)
                     }
-                    .width("100%")
-                    .alignItems(HorizontalAlign.Center)
 
                     if (this.filteredLogs.length === 0) {
                         EmptyState({ message: '暂无符合条件的日志' })
@@ -86,13 +133,17 @@ struct AppLogPage {
                 }
                 .margin({ bottom: 20 })
                 .width("100%")
+                .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
+                .padding({ left: 16, right: 16 })
                 .alignItems(HorizontalAlign.Center)
             }
             .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
             .width("100%")
             .height("100%")
+            .align(Alignment.Top)
             .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
             .backgroundColor($r("app.color.backcolor"))
+            .onAreaChange((_old: Area, area: Area): void => { this.contentWidth = Number(area.width); })
             .accessibilityText('可滚动的应用更新日志')
             .onAppear((): void => this.startPageAnimation())
         }

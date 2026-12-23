@@ -7,12 +7,16 @@ import { DiscoveryButtonStyle } from '../../ui/theme/DiscoveryTheme';
 import { MarketPageFrame } from '../../components/discovery/MarketPageFrame';
 import { BrowserStatus } from '../../components/discovery/BrowserControls';
 import { PermissionsCard } from '../../components/discovery/PermissionsCard';
+import { QuerySuggestionsSection } from '../../components/discovery/QuerySuggestionsSection';
 import { AppIcon } from '../../components/apps/AppIcon';
-import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 import { openDiscoveryApp } from '../../ui/navigation/discoveryNavigation';
 import { showToastSafely } from '../../ui/feedback/safeUi';
+import { loadSceneRecommendations } from '../../services/discovery/RecommendationService';
 import { fetchLiveAppInfo } from '../../services/api/MiaomiaoApi';
+import { clearQueryHistory, getQueryHistory, setQueryHistory } from '../../services/storage/storage';
 import { formatBytes, formatSdkVersion } from '../../utils/format/format';
+import type { MarketApp } from '../../models/types';
 import type { HarmonyAppInfoResult, QueryToolTarget } from '../../models/miaomiaoTypes';
 
 @Builder
@@ -27,8 +31,13 @@ export struct LiveAppInfoPage {
     @State private loading: boolean = false;
     @State private error: string = '';
     @State private stale: boolean = false;
+    @State private contentWidth: number = 0;
     @State private appInfo: HarmonyAppInfoResult | undefined = undefined;
+    @State private history: string[] = [];
+    @State private recommendedApps: MarketApp[] = [];
+    @State private refreshingRecommendations: boolean = false;
     private requestScope: RequestScope = new RequestScope();
+    private recommendationScope: RequestScope = new RequestScope();
     private token: number = 0;
     private initialized: boolean = false;
     private alive: boolean = false;
@@ -39,14 +48,69 @@ export struct LiveAppInfoPage {
         this.alive = false;
         this.token++;
         this.requestScope.cancel();
+        this.recommendationScope?.cancel();
         this.interaction.dispose();
     }
 
     private shown(): void {
         if (this.initialized) return;
         this.initialized = true;
+        this.loadHistory();
+        this.loadRecommendations();
         if (this.target.initialInput) this.input = this.target.initialInput;
         if (this.target.autoRun && this.input.trim()) this.query(false);
+    }
+
+    private async loadHistory(): Promise<void> {
+        try {
+            const items = await getQueryHistory('appinfo');
+            if (this.alive) this.history = items;
+        } catch (_) { /* 历史读取失败不阻断查询 */ }
+    }
+
+    private async loadRecommendations(excludeIds: string[] = []): Promise<void> {
+        try {
+            const apps = await loadSceneRecommendations('appinfo', this.recommendationScope, excludeIds);
+            if (this.alive) {
+                this.recommendedApps = apps;
+            }
+        } catch (_) { /* 推荐加载失败不影响手动查询 */ }
+    }
+
+    private async refreshRecommendations(): Promise<void> {
+        if (this.refreshingRecommendations) return;
+        this.refreshingRecommendations = true;
+        this.recommendationScope.cancel();
+        this.recommendationScope = new RequestScope();
+        const excludeIds = this.recommendedApps.map((app: MarketApp): string => app.app_id);
+        try {
+            await this.loadRecommendations(excludeIds);
+        } finally {
+            if (this.alive) this.refreshingRecommendations = false;
+        }
+    }
+
+    private recordHistory(value: string): void {
+        const trimmed = value.trim();
+        if (!trimmed) return;
+        const next = [trimmed].concat(this.history.filter((item: string): boolean => item !== trimmed)).slice(0, 10);
+        this.history = next;
+        setQueryHistory('appinfo', next).catch((): void => {});
+    }
+
+    private clearHistory(): void {
+        this.history = [];
+        clearQueryHistory('appinfo').catch((): void => {});
+    }
+
+    private selectSuggestion(value: string): void {
+        this.input = value;
+        this.query(false);
+    }
+
+    private selectRecommendedApp(app: MarketApp): void {
+        this.input = app.app_id || app.pkg_name;
+        this.query(false);
     }
 
     private async query(force: boolean): Promise<void> {
@@ -55,6 +119,7 @@ export struct LiveAppInfoPage {
             if (!raw) this.error = '请输入应用链接、App ID 或包名';
             return;
         }
+        this.recordHistory?.(raw);
         this.requestScope.cancel();
         this.requestScope = new RequestScope();
         const token = ++this.token;
@@ -100,7 +165,7 @@ export struct LiveAppInfoPage {
     }
 
     @Builder
-    private resultView(): void {
+    private metadataCard(): void {
         if (this.appInfo) {
             Column({ space: 10 }) {
                 Row({ space: 12 }) {
@@ -152,6 +217,7 @@ export struct LiveAppInfoPage {
                             y: this.interaction.pressedKey === 'open-app-detail' ? 0.97 : 1 })
                         .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'open-app-detail',
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'open-app-detail'))
 
                         .onTouch((event: TouchEvent): void => this.interaction.touch('open-app-detail', event))
                         .onClick((): void => {
@@ -183,8 +249,23 @@ export struct LiveAppInfoPage {
             .border({ width: 1, color: $r('app.color.nd_card_border') })
             .shadow({ radius: 8, color: $r('app.color.v3_shadow'), offsetY: 2 })
             .alignItems(HorizontalAlign.Start)
+        }
+    }
 
-            PermissionsCard({ permissions: this.appInfo.permissions })
+    @Builder
+    private resultView(): void {
+        if (this.appInfo) {
+            if (this.contentWidth >= 840 && this.appInfo.permissions.length > 0) {
+                Row({ space: 14 }) {
+                    Column() { this.metadataCard() }.layoutWeight(5)
+                    Column() { PermissionsCard({ permissions: this.appInfo.permissions }) }.layoutWeight(5)
+                }.width('100%').alignItems(VerticalAlign.Top)
+            } else if (this.contentWidth >= 840) {
+                Column() { this.metadataCard() }.width('100%').constraintSize({ maxWidth: 760 })
+            } else {
+                this.metadataCard()
+                PermissionsCard({ permissions: this.appInfo.permissions })
+            }
         }
     }
 
@@ -196,7 +277,12 @@ export struct LiveAppInfoPage {
                     .layoutWeight(1).height(42).fontSize(14).borderRadius(12)
                     .backgroundColor($r('app.color.v3_surface'))
                     .border({ width: 1, color: $r('app.color.nd_card_border') })
-                    .onChange((value: string): void => { this.input = value; this.error = ''; })
+                    .cancelButton({ style: CancelButtonStyle.INPUT })
+                    .onChange((value: string): void => {
+                        this.input = value;
+                        this.error = '';
+                        if (!value.trim()) this.appInfo = undefined;
+                    })
                     .onSubmit((): void => { this.query(false); })
                     .accessibilityText('输入应用链接、App ID 或包名')
                 Button(this.loading ? '查询中' : '查询', { stateEffect: false }).height(42).borderRadius(12)
@@ -206,16 +292,33 @@ export struct LiveAppInfoPage {
                         y: this.interaction.pressedKey === 'info-query' ? 0.97 : 1 })
                     .visualEffect(pressVisualEffect(this.interaction.pressedKey === 'info-query',
                         hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+                    .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === 'info-query'))
 
                     .onTouch((event: TouchEvent): void => this.interaction.touch('info-query', event))
                     .onClick((): void => { this.interaction.activate('info-query'); this.query(true); })
                     .accessibilityText('查询实时应用元数据')
             }.width('100%')
             BrowserStatus({ enterSpeed: 2, loading: this.loading, error: this.error, stale: this.stale,
-                empty: this.appInfo === undefined, emptyText: '输入应用链接、App ID 或包名后点击查询',
+                empty: this.appInfo === undefined && this.history.length === 0 && this.recommendedApps.length === 0,
+                emptyText: '输入应用链接、App ID 或包名后点击查询',
                 onRetry: (): void => { this.query(true); } })
+            if (!this.loading && this.appInfo === undefined &&
+                (this.history.length > 0 || this.recommendedApps.length > 0)) {
+                QuerySuggestionsSection({
+                    history: this.history,
+                    recommendedApps: this.recommendedApps,
+                    refreshingRecommendations: this.refreshingRecommendations,
+                    onSelectHistory: (value: string): void => this.selectSuggestion(value),
+                    onClearHistory: (): void => this.clearHistory(),
+                    onSelectApp: (app: MarketApp): void => this.selectRecommendedApp(app),
+                    onRefreshRecommendations: (): void => { this.refreshRecommendations(); },
+                })
+            }
             this.resultView()
-        }.width('100%')
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Center)
+        .onAreaChange((_old: Area, area: Area): void => { this.contentWidth = Number(area.width); })
     }
 
     build() {

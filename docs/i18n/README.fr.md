@@ -5,8 +5,8 @@
 Dashboard est le client natif de `harmony_get_market`. Il consulte les informations publiques de SDK, de version, de catégorie et de notation via les API `/api/v0` du back-end tout en conservant l’accès ArkWeb au site S.
 
 - Nom du bundle : `top.rayawa.dashboard`
-- Version : `3.2.0`
-- Numéro de build : `30200001`
+- Version : `3.3.0`
+- Numéro de build : `30300001`
 - Version cible : `26.0.0` (HarmonyOS 7 / API 26) ; compatibilité minimale : `6.0.0(20)` (API 20)
 - Appareils : téléphone, tablette et 2in1
 - Branche de développement actuelle : `v3.0.0(20)`
@@ -17,7 +17,7 @@ La page racine utilise `HdsNavigation`, les pages enfants utilisent `HdsNavDesti
 
 1. **Accueil** — indique que le total correspond aux applications plus les services atomiques ; sur écran large, les totaux, l’état du service et les derniers ajouts sont affichés côte à côte.
 2. **Favoris** — applications et développeurs, avec retrait par balayage ou par sélection multiple depuis un appui long. Vous pouvez réordonner les favoris par glisser-déposer et choisir deux, trois ou quatre colonnes en pinçant.
-3. **Découverte** — consultez les classements, les sujets, les tests sur invitation, les développeurs et les outils de recherche d’applications.
+3. **Découverte** — consultez les applications à découvrir, les classements, les sujets, les tests sur invitation et les développeurs.
 4. **Détails des applications** — regroupe en haut la recherche et le sélecteur aperçu/liste. La liste prend en charge les filtres par type et par champ, le tri et la pagination.
 5. **Mon espace** — affiche l’icône et les noms de l’application, les réglages, les liens supplémentaires, la version, le copyright et les informations ICP. Le tutoriel n’est disponible qu’ici afin de ne pas le dupliquer dans la barre de titre ; « Nous contacter » ouvre une feuille semi-modale refermable.
 
@@ -33,7 +33,7 @@ La continuité inter-appareils mémorise l’onglet principal, la sous-vue Déta
 
 La liste d’un développeur s’actualise par un geste vers le bas et permet de rechercher ses applications ou de saisir un numéro de page. Le site S se trouve dans Mon espace → Liens partenaires.
 
-La version 3.2.0 ajoute le classement de réputation, le chargement différé des détails, le rendu linéaire des graphiques, la recherche paginée et des optimisations du démarrage, du cache et des listes.
+La version 3.3.0 ajoute un onglet Découverte dédié, la mise à jour en temps réel de l’état de synchronisation de l’accueil avec reconnexion automatique, le classement des notes cumulées, la soumission de sujets, les tests sur invitation avec analyse de liens, des filtres avancés repensés sur 28 champs, une page de gestion des favoris et des options développeur protégées par mot de passe.
 
 ## Données, cache et réseau faible
 
@@ -92,7 +92,8 @@ entry/src/main/ets/
 ├── abilities/
 ├── pages/
 │   ├── Dashboard.ets
-│   ├── main/          HomePage, CollectionPage, AppsPage, MyPage
+│   ├── main/          HomePage, CollectionPage, DiscoveryPage, AppsPage, MyPage
+│   ├── collection/
 │   ├── search/
 │   ├── detail/
 │   ├── discovery/
@@ -102,7 +103,7 @@ entry/src/main/ets/
 ├── components/        common, apps, charts, collection, detail, discovery, home, ...
 ├── models/
 ├── domain/            apps, charts, collection, discovery, rankings, sdk, search
-├── services/          api, cache, sharing, storage, telemetry
+├── services/          api, cache, discovery, sharing, storage, telemetry
 ├── state/
 ├── config/
 ├── ui/                animation, charts, feedback, icons, interaction, navigation, theme

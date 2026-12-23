@@ -5,8 +5,8 @@
 Dashboard Application Viewer is the native client for `harmony_get_market`. It queries public SDK, version, category, and rating information through the back end's `/api/v0` endpoints while retaining the ArkWeb entry to the S Site.
 
 - Bundle name: `top.rayawa.dashboard`
-- Version: `3.2.0`
-- Build number: `30200001`
+- Version: `3.3.0`
+- Build number: `30300001`
 - Target: `26.0.0` (HarmonyOS 7 / API 26); minimum compatible version: `6.0.0(20)` (API 20)
 - Devices: phone, tablet, and 2in1
 - Current development branch: `v3.0.0(20)`
@@ -17,7 +17,7 @@ The root page uses `HdsNavigation`, child pages use `HdsNavDestination`, and fiv
 
 1. **Home** — shows that the total equals applications plus Atomic Services; wide layouts place totals, service status, and recently listed apps side by side.
 2. **Favorites** — switches between applications and developers; swipe to remove a favorite or long-press for selection, batch removal, and drag sorting. Pinch to switch between two, three, and four columns.
-3. **Discovery** — browse rankings, topics, invitation tests, developer lists, and application query tools.
+3. **Discovery** — browse featured apps, rankings, topics, invitation tests, and developer lists.
 4. **App Details** — places search and an overview/list switcher at the top. The list supports type and field filters, sorting, and pagination.
 5. **My** — shows the app icon and names, settings, additional links, version, copyright, and ICP filing information. The tutorial is intentionally available here only, rather than duplicated in the title bar; Contact Us opens as a dismissible half-modal sheet.
 
@@ -33,7 +33,7 @@ Cross-device continuation saves the selected main tab, App Details subview, nati
 
 Developer lists support pull-to-refresh, search within the developer’s apps, and page jumps. S Site is available under My → Friend Links.
 
-Version 3.2.0 adds reputation rankings, deferred detail sections, linear chart drawing with frame coalescing, paginated search, lazy app rows, and startup/cache/lifecycle improvements.
+Version 3.3.0 adds a dedicated Discovery tab, live Home sync updates with auto-reconnect, cumulative rating rankings, topic submissions, invitation-test browsing and link submission, rebuilt 28-field advanced filters, a collection management page, and password-protected Developer Options.
 
 ## Data, cache, and weak-network behavior
 
@@ -92,7 +92,8 @@ entry/src/main/ets/
 ├── abilities/
 ├── pages/
 │   ├── Dashboard.ets
-│   ├── main/          HomePage, CollectionPage, AppsPage, MyPage
+│   ├── main/          HomePage, CollectionPage, DiscoveryPage, AppsPage, MyPage
+│   ├── collection/
 │   ├── search/
 │   ├── detail/
 │   ├── discovery/
@@ -102,7 +103,7 @@ entry/src/main/ets/
 ├── components/        common, apps, charts, collection, detail, discovery, home, ...
 ├── models/
 ├── domain/            apps, charts, collection, discovery, rankings, sdk, search
-├── services/          api, cache, sharing, storage, telemetry
+├── services/          api, cache, discovery, sharing, storage, telemetry
 ├── state/
 ├── config/
 ├── ui/                animation, charts, feedback, icons, interaction, navigation, theme

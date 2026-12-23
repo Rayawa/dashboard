@@ -13,6 +13,7 @@ import {
     DEFAULT_HOLD_CHECK_ENABLED,
     DEFAULT_IMMERSIVE_MATERIAL_LEVEL,
     DEFAULT_LIGHT_FIELD_LEVEL,
+    DEFAULT_SHOW_DISCOVERY_QUERY_TOOLS,
     DEFAULT_VIBRATION_LEVEL,
     LEGACY_APP_SETTINGS_FILE_NAME,
     LEGACY_PROFILE_FILE_NAME,
@@ -26,6 +27,10 @@ import {
     STORAGE_KEY_LEGACY_MIGRATED,
     STORAGE_KEY_NOTICE_VERSION,
     STORAGE_KEY_SEARCH_HISTORY,
+    STORAGE_KEY_SHOW_DISCOVERY_QUERY_TOOLS,
+    STORAGE_KEY_QUERY_HISTORY_PRIVACY,
+    STORAGE_KEY_QUERY_HISTORY_WEARABLE,
+    STORAGE_KEY_QUERY_HISTORY_APPINFO,
     STORAGE_KEY_LOCAL_COLLECTION,
     STORAGE_KEY_USERNAME,
     STORAGE_KEY_VIBRATION_LEVEL,
@@ -45,6 +50,7 @@ const LEGACY_KEY_VIBRATION_ENABLED = 'vibrationON';
 const KEY_HOLD_CHECK = STORAGE_KEY_HOLD_CHECK;
 const KEY_BUTTON_RIGHT = STORAGE_KEY_BUTTON_RIGHT;
 const KEY_IMMERSIVE_MATERIAL_LEVEL = STORAGE_KEY_IMMERSIVE_MATERIAL_LEVEL;
+const KEY_SHOW_DISCOVERY_QUERY_TOOLS = STORAGE_KEY_SHOW_DISCOVERY_QUERY_TOOLS;
 const KEY_SEARCH_HISTORY = STORAGE_KEY_SEARCH_HISTORY;
 
 export interface AppSettings {
@@ -53,6 +59,7 @@ export interface AppSettings {
     holdCheckON: boolean;
     buttonPositionRIGHT: boolean;
     immersiveMaterialLevel: number;
+    showDiscoveryQueryTools: boolean;
 }
 
 // 所有持久化 key 的默认值；@StorageLink 装饰器的初始值必须与此保持一致
@@ -61,7 +68,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     lightFieldLevel: DEFAULT_LIGHT_FIELD_LEVEL,
     holdCheckON: DEFAULT_HOLD_CHECK_ENABLED,
     buttonPositionRIGHT: DEFAULT_BUTTON_RIGHT,
-    immersiveMaterialLevel: DEFAULT_IMMERSIVE_MATERIAL_LEVEL
+    immersiveMaterialLevel: DEFAULT_IMMERSIVE_MATERIAL_LEVEL,
+    showDiscoveryQueryTools: DEFAULT_SHOW_DISCOVERY_QUERY_TOOLS,
 };
 
 // ===== 单例与一次性迁移 =====
@@ -230,8 +238,10 @@ export async function setVibrationLevel(level: number): Promise<void> {
 }
 
 function normalizeLightFieldLevel(level: number): number {
-    // 已保存的旧高亮档回落到明亮。
-    return level === 0 || level === 1 ? level : DEFAULT_SETTINGS.lightFieldLevel;
+    const normalized = level === 0 || level === 1 || level === 2 ?
+        level : DEFAULT_SETTINGS.lightFieldLevel;
+    // 高亮档依赖 API 24 的 HDR 合成滤镜；低版本即使读到旧数据也安全回落到明亮。
+    return normalized === 2 && deviceInfo.sdkApiVersion < 24 ? DEFAULT_SETTINGS.lightFieldLevel : normalized;
 }
 
 export async function getLightFieldLevel(): Promise<number> {
@@ -289,6 +299,17 @@ export async function setImmersiveMaterialLevel(level: number): Promise<void> {
     AppStorage.setOrCreate(KEY_IMMERSIVE_MATERIAL_LEVEL, normalized);
 }
 
+export async function getShowDiscoveryQueryTools(): Promise<boolean> {
+    const s = await ensureReady();
+    return (await s.get(KEY_SHOW_DISCOVERY_QUERY_TOOLS, DEFAULT_SETTINGS.showDiscoveryQueryTools)) as boolean;
+}
+
+export async function setShowDiscoveryQueryTools(enabled: boolean): Promise<void> {
+    const s = await ensureReady();
+    await s.set(KEY_SHOW_DISCOVERY_QUERY_TOOLS, enabled);
+    AppStorage.setOrCreate(KEY_SHOW_DISCOVERY_QUERY_TOOLS, enabled);
+}
+
 export async function getAllSettings(): Promise<AppSettings> {
     // 首次读取可能落到 Preferences；各 key 相互独立，可并行等待以缩短启动水合时间。
     const vibrationLevelPromise = getVibrationLevel();
@@ -296,12 +317,14 @@ export async function getAllSettings(): Promise<AppSettings> {
     const holdCheckPromise = getHoldCheckEnabled();
     const buttonPositionPromise = getButtonPosition();
     const immersiveMaterialPromise = getImmersiveMaterialLevel();
+    const showDiscoveryQueryToolsPromise = getShowDiscoveryQueryTools();
     return {
         vibrationLevel: await vibrationLevelPromise,
         lightFieldLevel: await lightFieldLevelPromise,
         holdCheckON: await holdCheckPromise,
         buttonPositionRIGHT: await buttonPositionPromise,
         immersiveMaterialLevel: await immersiveMaterialPromise,
+        showDiscoveryQueryTools: await showDiscoveryQueryToolsPromise,
     };
 }
 
@@ -315,16 +338,25 @@ export async function updateSettings(settings: Partial<AppSettings>): Promise<vo
         value: [0, 1, 2].includes(settings.immersiveMaterialLevel) ? settings.immersiveMaterialLevel : DEFAULT_SETTINGS.immersiveMaterialLevel });
     if (settings.holdCheckON !== undefined) updates.push({ key: KEY_HOLD_CHECK, value: settings.holdCheckON });
     if (settings.buttonPositionRIGHT !== undefined) updates.push({ key: KEY_BUTTON_RIGHT, value: settings.buttonPositionRIGHT });
+    if (settings.showDiscoveryQueryTools !== undefined) {
+        updates.push({ key: KEY_SHOW_DISCOVERY_QUERY_TOOLS, value: settings.showDiscoveryQueryTools });
+    }
     const s = await ensureReady();
     await s.setMany(updates);
     for (const update of updates) AppStorage.setOrCreate(update.key, update.value);
 }
 
-// ===== 搜索历史 =====
-// Preferences 只接受基础值类型，因此以 JSON 字符串保存；读取时同时做结构和数量约束。
-export async function getSearchHistory(): Promise<string[]> {
+export type QueryHistoryScope = 'privacy' | 'wearable' | 'appinfo';
+
+function queryHistoryKey(scope: QueryHistoryScope): string {
+    if (scope === 'privacy') return STORAGE_KEY_QUERY_HISTORY_PRIVACY;
+    if (scope === 'wearable') return STORAGE_KEY_QUERY_HISTORY_WEARABLE;
+    return STORAGE_KEY_QUERY_HISTORY_APPINFO;
+}
+
+async function readHistoryByKey(key: string): Promise<string[]> {
     const s = await ensureReady();
-    const raw = (await s.get(KEY_SEARCH_HISTORY, '[]')) as string;
+    const raw = (await s.get(key, '[]')) as string;
     try {
         const parsed = JSON.parse(raw) as string[];
         return parsed.filter((item: string) => typeof item === 'string' && item.trim().length > 0).slice(0, 10);
@@ -334,7 +366,7 @@ export async function getSearchHistory(): Promise<string[]> {
     }
 }
 
-export async function setSearchHistory(history: string[]): Promise<void> {
+async function writeHistoryByKey(key: string, history: string[]): Promise<void> {
     const normalized: string[] = [];
     for (const item of history) {
         const value = item.trim();
@@ -343,12 +375,38 @@ export async function setSearchHistory(history: string[]): Promise<void> {
         }
     }
     const s = await ensureReady();
-    await s.set(KEY_SEARCH_HISTORY, JSON.stringify(normalized.slice(0, 10)));
+    await s.set(key, JSON.stringify(normalized.slice(0, 10)));
+}
+
+async function removeHistoryByKey(key: string): Promise<void> {
+    const s = await ensureReady();
+    await s.remove(key);
+}
+
+// ===== 搜索历史 =====
+// Preferences 只接受基础值类型，因此以 JSON 字符串保存；读取时同时做结构和数量约束。
+export async function getSearchHistory(): Promise<string[]> {
+    return readHistoryByKey(KEY_SEARCH_HISTORY);
+}
+
+export async function setSearchHistory(history: string[]): Promise<void> {
+    return writeHistoryByKey(KEY_SEARCH_HISTORY, history);
 }
 
 export async function clearSearchHistory(): Promise<void> {
-    const s = await ensureReady();
-    await s.remove(KEY_SEARCH_HISTORY);
+    return removeHistoryByKey(KEY_SEARCH_HISTORY);
+}
+
+export async function getQueryHistory(scope: QueryHistoryScope): Promise<string[]> {
+    return readHistoryByKey(queryHistoryKey(scope));
+}
+
+export async function setQueryHistory(scope: QueryHistoryScope, history: string[]): Promise<void> {
+    return writeHistoryByKey(queryHistoryKey(scope), history);
+}
+
+export async function clearQueryHistory(scope: QueryHistoryScope): Promise<void> {
+    return removeHistoryByKey(queryHistoryKey(scope));
 }
 
 // 恢复出厂设置（只重置设置项，不动用户名和首启标志）
@@ -370,6 +428,7 @@ export async function loadPersistedState(ctx?: common.Context): Promise<void> {
         AppStorage.setOrCreate(KEY_HOLD_CHECK, settings.holdCheckON);
         AppStorage.setOrCreate(KEY_BUTTON_RIGHT, settings.buttonPositionRIGHT);
         AppStorage.setOrCreate(KEY_IMMERSIVE_MATERIAL_LEVEL, settings.immersiveMaterialLevel);
+        AppStorage.setOrCreate(KEY_SHOW_DISCOVERY_QUERY_TOOLS, settings.showDiscoveryQueryTools);
     } catch (error) {
         console.error('[Dashboard][common/storage][ERROR]', `[storage] AppStorage 水合失败: ${JSON.stringify(error)}`);
     }

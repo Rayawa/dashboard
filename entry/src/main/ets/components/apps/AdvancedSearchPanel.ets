@@ -12,7 +12,7 @@ import type { SearchCondition, SearchExpression, SearchOperator } from '../../mo
 import { cancelStaggerEnterAnimation, contentEnterTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
 import { DiscoveryInteraction } from '../../ui/interaction/DiscoveryInteraction';
 import { DiscoverySelectStyle } from '../../ui/theme/DiscoveryTheme';
-import { pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressSurfaceShadow, pressVisualEffect } from '../../ui/theme/visualEffects';
 
 /**
  * API 高级查询的可视化编辑器。这里只负责表达式编辑，分页、排序和网络请求由 AppsPage 统一管理。
@@ -198,6 +198,7 @@ export struct AdvancedSearchPanel {
                 y: this.interaction.pressedKey === `logic-${index}` ? 0.97 : 1 })
             .visualEffect(pressVisualEffect(this.interaction.pressedKey === `logic-${index}`,
                 hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+            .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `logic-${index}`))
 
             .onTouch((event: TouchEvent): void => this.interaction.touch(`logic-${index}`, event))
             .onClick((): void => { this.interaction.activate(`logic-${index}`); this.setLogic(index); })
@@ -217,6 +218,7 @@ export struct AdvancedSearchPanel {
                 y: this.interaction.pressedKey === key ? 0.97 : 1 })
             .visualEffect(pressVisualEffect(this.interaction.pressedKey === key,
                 hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+            .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === key))
 
             .onTouch((event: TouchEvent): void => this.interaction.touch(key, event))
             .onClick((): void => { this.interaction.activate(key); action(); })
@@ -257,6 +259,7 @@ export struct AdvancedSearchPanel {
                 y: this.interaction.pressedKey === `condition-${index}` ? 0.985 : 1 })
             .visualEffect(pressVisualEffect(this.interaction.pressedKey === `condition-${index}`,
                 hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 5, 84))
+            .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `condition-${index}`))
 
             .onTouch((event: TouchEvent): void => this.interaction.touch(`condition-${index}`, event))
     }
@@ -306,6 +309,7 @@ export struct AdvancedSearchPanel {
                             y: this.interaction.pressedKey === `value-${index}` ? 0.985 : 1 })
                         .visualEffect(pressVisualEffect(this.interaction.pressedKey === `value-${index}`,
                             hdsEffect.PointLightIlluminatedType.BORDER_CONTENT, 4, 72))
+                        .compositingFilter(pressLightFieldFilter(this.interaction.pressedKey === `value-${index}`))
 
                         .onTouch((event: TouchEvent): void => this.interaction.touch(`value-${index}`, event))
                         .onClick((): void => this.interaction.activate(`value-${index}`))

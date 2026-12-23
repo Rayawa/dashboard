@@ -12,7 +12,7 @@ import { popPathSafely } from '../../ui/navigation/safeNavigation';
 import { showToastSafely } from '../../ui/feedback/safeUi';
 import { vibration } from '../../utils/device/vibration';
 import { cancelStaggerEnterAnimation, pageTransition, startStaggerEnterAnimation } from '../../ui/animation/motion';
-import { pressVisualEffect } from '../../ui/theme/visualEffects';
+import { pressLightFieldFilter, pressVisualEffect } from '../../ui/theme/visualEffects';
 import KnockShareGuideCard, { CardRes } from '../../components/sharing/KnockShareGuideCard';
 import { scrollByAxis } from '../../ui/interaction/scroll';
 import {
@@ -260,6 +260,7 @@ export struct TutorialPage {
     .scale({ x: this.pressedCard === 'intro' ? 0.985 : 1, y: this.pressedCard === 'intro' ? 0.985 : 1 })
     .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
     .visualEffect(pressVisualEffect(this.pressedCard === 'intro', hdsEffect.PointLightIlluminatedType.BORDER))
+    .compositingFilter(pressLightFieldFilter(this.pressedCard === 'intro'))
     .onTouch((event: TouchEvent): void => {
       if (event.type === TouchType.Down) this.updatePressed('intro', true);
       else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.updatePressed('intro', false);
@@ -286,15 +287,13 @@ export struct TutorialPage {
       Divider().color($r('app.color.v3_chart_grid'))
       this.featureItem('邀请测试', '浏览已收录的邀测应用与任务状态，支持解析、投稿邀测链接并实时刷新进度。')
       Divider().color($r('app.color.v3_chart_grid'))
-      this.featureItem('应用查询', '查询应用隐私声明与权限清单、穿戴端应用信息与截图，以及实时应用元数据。')
-      Divider().color($r('app.color.v3_chart_grid'))
       this.featureItem('应用详情', '查看应用的版本、开发者、下载量、评分、截图与介绍，并追踪下载与评分趋势。')
       Divider().color($r('app.color.v3_chart_grid'))
       this.featureItem('应用总表', '在底栏打开「详情」，切换到「总表」。可按应用类型、分类和开发者筛选，使用高级组合搜索查找应用，也可输入页码跳转。')
       Divider().color($r('app.color.v3_chart_grid'))
       this.featureItem('开发者', '从首页开发者排行或应用详情进入开发者应用页。用标题栏搜索本开发者的应用、切换排序或收藏开发者，下拉刷新列表，底部可输入页码跳转。')
       Divider().color($r('app.color.v3_chart_grid'))
-      this.featureItem('收藏', '在应用详情点星标，或长按应用选择「添加到收藏」。收藏页可切换应用和开发者，横滑取消收藏，双指缩放切换 2、3 或 4 列。长按选择「多选」后，可勾选并批量取消收藏，也可长按拖动调整顺序。')
+      this.featureItem('收藏', '在应用详情点星标，或长按应用选择「添加到收藏」。收藏页可通过右上角「管理收藏」进入管理页面，并切换应用和开发者、全选或批量取消收藏。收藏列表支持横滑取消收藏、长按多选与拖动排序，双指缩放可切换 2、3 或 4 列。')
       Divider().color($r('app.color.v3_chart_grid'))
       this.featureItem('专题与榜单', '在专题中浏览收录的应用。在口碑榜切换统计周期和筛选条件，并在当前榜单中搜索应用。长按应用可直接分享或收藏。')
     }
@@ -306,6 +305,7 @@ export struct TutorialPage {
       y: this.pressedCard === 'features' ? 0.985 : 1 })
     .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
     .visualEffect(pressVisualEffect(this.pressedCard === 'features', hdsEffect.PointLightIlluminatedType.BORDER))
+    .compositingFilter(pressLightFieldFilter(this.pressedCard === 'features'))
     .onTouch((event: TouchEvent): void => {
       if (event.type === TouchType.Down) this.updatePressed('features', true);
       else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.updatePressed('features', false);
@@ -358,6 +358,7 @@ export struct TutorialPage {
     .scale({ x: this.pressedCard === 'query' ? 0.985 : 1, y: this.pressedCard === 'query' ? 0.985 : 1 })
     .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
     .visualEffect(pressVisualEffect(this.pressedCard === 'query', hdsEffect.PointLightIlluminatedType.BORDER))
+    .compositingFilter(pressLightFieldFilter(this.pressedCard === 'query'))
     .onTouch((event: TouchEvent): void => {
       if (event.type === TouchType.Down) this.updatePressed('query', true);
       else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.updatePressed('query', false);
@@ -438,6 +439,7 @@ export struct TutorialPage {
     .scale({ x: this.pressedCard === 'share' ? 0.985 : 1, y: this.pressedCard === 'share' ? 0.985 : 1 })
     .animation({ duration: 130, curve: curves.springMotion(0.35, 0.9) })
     .visualEffect(pressVisualEffect(this.pressedCard === 'share', hdsEffect.PointLightIlluminatedType.BORDER))
+    .compositingFilter(pressLightFieldFilter(this.pressedCard === 'share'))
     .onTouch((event: TouchEvent): void => {
       if (event.type === TouchType.Down) this.updatePressed('share', true);
       else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.updatePressed('share', false);
