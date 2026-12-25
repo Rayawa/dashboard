@@ -409,7 +409,6 @@ export struct MyPage {
                 .fontSize(12)
                 .fontColor($r('app.color.v3_text_secondary'))
                 .onClick(() => {
-                    this.vibrate();
                     this.tapVersion();
                 })
                 .accessibilityText(`版本${APP_VERSION}`)

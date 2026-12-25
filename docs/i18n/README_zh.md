@@ -9,7 +9,7 @@ Dashboard应用看板是 `harmony_get_market` 的原生客户端。应用通过�
 
 - 包名：`top.rayawa.dashboard`
 - 版本：`3.3.0`
-- 构建号：`30300001`
+- 构建号：`30300002`
 - 目标版本：`26.0.0`（HarmonyOS 7 / API 26）；最低兼容版本：`6.0.0(20)`（API 20）
 - 设备：phone、tablet、2in1
 - 当前开发分支：`v3.0.0(20)`

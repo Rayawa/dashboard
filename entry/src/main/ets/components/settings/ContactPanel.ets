@@ -67,7 +67,7 @@ export struct ContactPanel {
         Column({ space: 10 }) {
             this.contactItem("👥 主要负责人", "shenjack", "邮箱：3695888@qq.com", "3695888@qq.com", "邮箱", 1)
             this.contactItem("🌐 T站网页负责人", "tianxiu2b2t", "邮箱：administrator@ttb-network.top", "administrator@ttb-network.top", "邮箱", 2)
-            this.contactItem("📱 应用开发", "清霁·Rayawa", "邮箱：rayawa.work@outlook.com", "rayawa.work@outlook.com", "邮箱", 3)
+            this.contactItem("📱 应用开发", "清霁·Rayawa", "邮箱：rayawa299@gmail.com", "rayawa299@gmail.com", "邮箱", 3)
             this.contactItem("💬 QQ群", "Harmony Dashboard官方交流群", "群号：757273833", "757273833", "群号", 4)
 
             Column({ space: 4 }) {

@@ -6,7 +6,7 @@ Dashboard Application Viewer is the native client for `harmony_get_market`. It q
 
 - Bundle name: `top.rayawa.dashboard`
 - Version: `3.3.0`
-- Build number: `30300001`
+- Build number: `30300002`
 - Target: `26.0.0` (HarmonyOS 7 / API 26); minimum compatible version: `6.0.0(20)` (API 20)
 - Devices: phone, tablet, and 2in1
 - Current development branch: `v3.0.0(20)`

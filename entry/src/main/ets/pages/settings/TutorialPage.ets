@@ -247,8 +247,8 @@ export struct TutorialPage {
         .fontColor($r('app.color.v3_text_primary'))
         .width('100%')
       this.contactRow('用户群聊', 'Harmony Dashboard 官方交流群', 'QQ群 757273833', '757273833', '群号')
-      this.contactRow('主要负责人', '清霁·Rayawa', 'rayawa.work@outlook.com',
-        'rayawa.work@outlook.com', '邮箱')
+      this.contactRow('主要负责人', '清霁·Rayawa', 'rayawa299@gmail.com',
+        'rayawa299@gmail.com', '邮箱')
       this.contactRow('项目负责人', 'shenjack', '3695888@qq.com', '3695888@qq.com', '邮箱')
     }
     .alignItems(HorizontalAlign.Start)

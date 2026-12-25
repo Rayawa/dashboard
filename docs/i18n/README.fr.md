@@ -6,7 +6,7 @@ Dashboard est le client natif de `harmony_get_market`. Il consulte les informati
 
 - Nom du bundle : `top.rayawa.dashboard`
 - Version : `3.3.0`
-- Numéro de build : `30300001`
+- Numéro de build : `30300002`
 - Version cible : `26.0.0` (HarmonyOS 7 / API 26) ; compatibilité minimale : `6.0.0(20)` (API 20)
 - Appareils : téléphone, tablette et 2in1
 - Branche de développement actuelle : `v3.0.0(20)`

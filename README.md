@@ -9,7 +9,7 @@ Dashboard is a native client for `harmony_get_market`. It queries public applica
 
 - Package: `top.rayawa.dashboard`
 - Version: `3.3.0`
-- Build: `30300001`
+- Build: `30300002`
 - Target: `26.0.0` (HarmonyOS 7 / API 26); minimum compatibility: `6.0.0(20)` (API 20)
 - Devices: phone, tablet, 2in1
 - Current development branch: `v3.0.0(20)`
